@@ -1,10 +1,11 @@
-import {calculate,validate,addMonth,gradeOn,rateFor,monthDays} from './engine.js';
+import {reconcileReceipt} from './receipt.js';
+import {calculate,validate,addMonth,gradeOn,rateFor,monthDays,fixedAt} from './engine.js';
 import {defaultState,loadState,saveState,clearState} from './state.js';
 import {SOURCES,MODES} from './rules.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always'}).format(n);
-const number=n=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:3}).format(n);
+const number=n=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:20}).format(n);
 const monthLabel=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-15T12:00:00Z')):'Mes pendiente';
 const parsed=loadState();let state=parsed.state;
 let storageError=parsed.error;
@@ -16,6 +17,12 @@ $('forecast-fields').innerHTML=Object.entries(forecastLabels).map(([key,label])=
 $('forecast-overrides').innerHTML=numericInput('forecast-grossOverride','Bruto anual total previsto (€)',true)+numericInput('forecast-ssOverride','Cotizaciones anuales previstas (€)',true);
 $('overrides').innerHTML=Object.entries(overrideLabels).map(([key,label])=>numericInput('override-'+key,label,true,key==='tax'?100:1000000)).join('');
 $('sources').innerHTML=Object.entries(SOURCES).map(([key,s])=>`<div class="source"><div><a href="${s.url}" target="_blank" rel="noreferrer">${esc(s.title)}</a><p>${esc(s.location)}</p></div><div><span class="tag">Publicada</span><p>Efectos: ${esc(s.from)}</p></div></div>`).join('');
+const documentLabels={gross:'Total devengado (€)',ss:'Cuotas del trabajador a la Seguridad Social (€)',
+  withheld:'IRPF retenido (€)',otherDeductions:'Demás descuentos (€)',declaredNet:'Líquido que figura en el recibo (€), opcional'};
+$('document-fields').innerHTML=Object.entries(documentLabels).map(([key,label])=>
+  `<label>${label}<input id="document-${key}" type="number" step="0.01" inputmode="decimal" ${key==='declaredNet'?'':'required'}></label>`).join('');
+$('document-fields').addEventListener('input',()=>refresh(false));
+$('receipt-mode').addEventListener('change',()=>refresh(false));
 const bindings=new Map();
 function bind(id,get,set,kind='number'){
   bindings.set(id,{get,set,kind});
@@ -51,7 +58,7 @@ function fill(){
   $('profile-panel').open=!state.configured;renderRows();
 }
 function renderRows(){
-  $('rows').innerHTML=state.rows.map((row,i)=>`<div class="row"><div class="row-head"><strong>Tramo ${i+1}</strong><button type="button" class="text-button" data-remove="${i}" aria-label="Eliminar tramo ${i+1}">Eliminar</button></div><div class="field-grid"><label>Modalidad<select data-row="${i}" data-key="mode">${Object.entries(MODES).map(([key,label])=>`<option value="${key}" ${row.mode===key?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>Fecha trabajada<input data-row="${i}" data-key="date" type="date" value="${esc(row.date)}" required></label><label>Horas<input data-row="${i}" data-key="hours" type="number" min="0" max="744" step="0.01" value="${esc(row.hours)}"></label><label>Tarifa final (€/h)<input data-row="${i}" data-key="rate" type="number" min="0" max="1000000" step="0.01" value="${row.rate===null?'':esc(row.rate)}" placeholder="Automático salvo especiales"><span class="override-meta"><span class="tag" id="row-status-${i}"></span><button type="button" data-reset-row="${i}">Volver a automático</button></span></label></div><p id="row-result-${i}" class="row-result"></p></div>`).join('');
+  $('rows').innerHTML=state.rows.map((row,i)=>`<div class="row"><div class="row-head"><strong>Tramo ${i+1}</strong><button type="button" class="text-button" data-remove="${i}" aria-label="Eliminar tramo ${i+1}">Eliminar</button></div><div class="field-grid"><label>Modalidad<select data-row="${i}" data-key="mode">${Object.entries(MODES).map(([key,label])=>`<option value="${key}" ${row.mode===key?'selected':''}>${esc(label)}</option>`).join('')}</select></label><label>Fecha trabajada<input data-row="${i}" data-key="date" type="date" value="${esc(row.date)}" required></label><label>Horas<input data-row="${i}" data-key="hours" type="number" min="0" max="744" step="0.01" value="${esc(row.hours)}"></label><label>Tarifa final (€/h)<input data-row="${i}" data-key="rate" type="number" min="0" max="1000000" step="any" value="${row.rate===null?'':esc(row.rate)}" placeholder="Automática si hay tabla"><span class="override-meta"><span class="tag" id="row-status-${i}"></span><button type="button" data-reset-row="${i}">Volver a automático</button></span></label></div><p id="row-result-${i}" class="row-result"></p></div>`).join('');
 }
 $('rows').addEventListener('input',event=>{
   const e=event.target;if(!e.hasAttribute('data-row'))return;
@@ -91,6 +98,7 @@ $('save-profile').addEventListener('click',()=>{
 $('erase').addEventListener('click',()=>{
   if(!confirm('¿Borrar la configuración y el escenario guardados por esta versión Lite en este navegador?'))return;
   try{state=clearState();storageError=false;}catch{state=defaultState();storageError=true;}
+  for(const key of Object.keys(documentLabels))$('document-'+key).value='';
   fill();refresh(false);$('profile-panel').open=true;$('anchor-grade').focus();
   $('storage-status').textContent=storageError?'No se pudo borrar el almacenamiento del navegador.':'Datos de Lite borrados. Puedes empezar de nuevo.';
 });
@@ -111,9 +119,141 @@ function line(label,value,origin='',column='dev'){
   const amount=`<td>${money(value)}</td>`,blank='<td></td>';
   return `<tr><th scope="row">${esc(label)}${origen(origin)}</th>${column==='dev'?amount+blank:blank+amount}</tr>`;
 }
+function sourceLink(key,label){
+  const source=SOURCES[key];
+  return `<a href="${esc(source.url)}" target="_blank" rel="noreferrer">${esc(label??source.title)}</a>`;
+}
+function netProof(result){
+  const {gross,ss,rate,withheld,otherDeductions,net}=result;
+  return `<h3>Del bruto al líquido</h3><p>${money(gross)} de bruto × ${number(rate)} % de IRPF = ${money(withheld)} de retención.</p>
+    <p>${money(gross)} − ${money(ss)} de cotizaciones − ${money(withheld)} de IRPF − ${money(otherDeductions)} de otros descuentos = <strong>${money(net)} líquidos</strong>.</p>`;
+}
+function appliedReferences(result){
+  const o=state.overrides,refs=new Set();
+  if(o.salary===null||o.training===null)refs.add('salary');
+  if(state.month>='2027-01'){
+    if(o.salary===null){refs.add('salary2027');refs.add('estatutario');}
+    if(o.training===null)refs.add('training');
+  }
+  if(result.extra&&o.extra===null){refs.add('salary');refs.add('residence');}
+  if(state.vacation.enabled)refs.add('salary');
+  for(const row of result.rows){
+    if(row.source)refs.add(row.source);
+    if(row.specialRule)refs.add(row.specialRule);
+  }
+  if(o.ss===null){
+    refs.add('ss');refs.add('mirContract');
+    if(result.parts.some(part=>part.parameters.contributionDays<30))refs.add('partialBases');
+    if(state.month>='2027-01'){refs.add('lgss');refs.add('smi2027');}
+  }
+  if(o.tax===null){refs.add('aeat');refs.add('irpf');if(state.month>='2027-01')refs.add('tax2027');}
+  return refs.size?`<h3>Fuentes aplicadas al recibo</h3><ul>${[...refs].map(key=>`<li>${sourceLink(key)}. ${esc(SOURCES[key].location)}</li>`).join('')}</ul>`:'';
+}
+function payPeriods(months){
+  const daysByGrade=new Map();
+  let days=0;
+  for(const month of months){
+    const count=monthDays(month);
+    days+=count;
+    for(let day=1;day<=count;day++){
+      const grade=gradeOn(month+'-'+String(day).padStart(2,'0'),state.profile);
+      if(grade)daysByGrade.set(grade,(daysByGrade.get(grade)??0)+1);
+    }
+  }
+  return [...daysByGrade].map(([grade,active])=>{
+    const fixed=fixedAt(state.month+'-01',grade,state.overrides);
+    return `<li>R${grade}: ${active}/${days} días × (${money(fixed.salary)} de sueldo + ${money(fixed.training)} de complemento).</li>`;
+  }).join('');
+}
+function earningsDetail(result){
+  let html='';
+  if(result.fixed.activeDays&&(result.fixed.activeDays!==result.fixed.days||
+     state.profile.gradeDates.some(date=>date.startsWith(state.month)&&date.slice(8)!=='01'))){
+    html+=`<h3>Retribuciones por días de alta</h3><ul>${payPeriods([state.month])}</ul>
+      <p>Se redondean el sueldo y el complemento por separado.</p>`;
+  }
+  if(result.extra&&state.overrides.extra===null){
+    const months=Array.from({length:6},(_,i)=>addMonth(state.month,i-6));
+    html+=`<h3>Paga extra estimada</h3><p>De ${monthLabel(months[0])} a ${monthLabel(months[5])}, con los importes del mes de cobro.</p>
+      <ul>${payPeriods(months)}</ul><p>Total ponderado: ${money(result.extra)}.</p>`;
+  }
+  if(state.vacation.enabled)html+=`<h3>Vacaciones</h3><p>Media introducida ${money(state.vacation.average)} × fracción ${number(state.vacation.fraction)} = ${money(result.vacation)}.</p>`;
+  return html;
+}
+function taxDetail(result){
+  if(state.overrides.tax!==null)return '<p>Se ha aplicado el porcentaje de IRPF introducido para esta nómina.</p>';
+  const t=result.tax,f=state.profile.forecast;
+  const inputs=`Bruto previsto: ${money(t.gross)} (${f.grossOverride===null?'estimado':'manual'}).
+    Cotizaciones previstas: ${money(t.contributions)} (${f.ssOverride===null?'estimadas':'manuales'}).`;
+  const accumulated=t.regularize?`<p>Bruto pendiente: ${money(t.remainingGross)}. Retenciones anteriores: ${money(t.previousWithholding)}.</p>`:'';
+  const forecastNote=result.guards>0&&f.grossOverride===null?'<p>La previsión anual de guardias se toma de tu configuración. Incluye allí las horas de este mes y las que esperas trabajar el resto del año.</p>':'';
+  return `<h3>Retención del año ${esc(state.month.slice(0,4))}</h3><p>${inputs}</p>${forecastNote}
+    <p>Gastos generales: ${money(t.expenses)}. Reducción por rendimientos: ${money(t.reduction)}.
+    Base: ${money(t.base)}. Mínimo personal: ${money(5550)}.
+    ${t.workIncomeRelief?`Minoración de cuota por rendimientos del trabajo: ${money(t.workIncomeRelief)}.`:''}
+    Cuota calculada: ${money(t.quota)}.</p>${accumulated}
+    <p>Tipo antes de límites: ${number(t.rateBeforeLimits)} %. Tipo aplicado: ${number(t.rate)} %.
+    Para la relación laboral especial se aplica un mínimo del 15 % cuando hay retribuciones.</p>`;
+}
+function contributionPeriod(part){
+  const p=part.parameters;
+  const incremental=Boolean(part.before);
+  const ranges=part.solidarityAmounts.map((amount,i)=>amount?
+    `<li>Tramo ${i+1}: base ${money(part.solidarityBases[i])} · ${number(p.solidarityRates[i])} % · cuota ${money(amount)}</li>`:'').join('');
+  return `<h3>${esc(part.kind)} · ${monthLabel(part.month)}</h3><p>${p.contributionDays} días de cotización.
+    Base CC${incremental?' adicional':''}: ${money(part.ccBase)}. Base desempleo/FP${incremental?' adicional':''}: ${money(part.atBase)}.</p>
+    <p>CC ${number(p.commonRate)} % · desempleo ${number(p.unemploymentRate)} % · FP ${number(p.trainingRate)} % · MEI ${number(p.meiRate)} %.
+    Tope del período: ${money(p.maximum)}. Mínimo CC: ${money(p.minimumCC)}. Mínimo CP: ${money(p.minimumAT)}.</p>
+    ${ranges?`<p>Solidaridad</p><ul>${ranges}</ul>`:''}
+    <p>${incremental?`Cuota con guardias ${money(part.after.total)} − cuota previa estimada ${money(part.before.total)} = `:'Cuota del mes: '}${money(part.total)}.</p>`;
+}
+function contributionDetail(result){
+  if(state.overrides.ss!==null)return '<h3>Cotizaciones</h3><p>Se ha descontado la cuota total que has introducido para esta nómina.</p>';
+  const c=result.contributions;
+  const items=[['Contingencias comunes',c.common],['Desempleo',c.unemployment],['Formación profesional',c.training],['MEI',c.mei],['Solidaridad',c.solidarity]];
+  return `<h3>Cotizaciones del trabajador</h3><table class="mini-table"><tbody>
+    ${items.map(([label,value])=>`<tr><th scope="row">${label}</th><td>${money(value)}</td></tr>`).join('')}</tbody></table>
+    <p>Prorrata de extras del mes: ${money(result.prorata)} (${state.overrides.prorata===null?'estimada':'manual'}).</p>
+    ${result.parts.map(contributionPeriod).join('')}`;
+}
+function guardDetail(result){
+  if(!result.rows.length)return '';
+  const items=result.rows.map(r=>{
+    const basis=r.shiftAmount!==undefined?'Guardia completa de 24 h':`${number(r.hours)} h × ${number(r.rate)} €/h`;
+    const source=r.source?sourceLink(r.source, 'Tabla vigente desde '+r.from):'Tarifa manual';
+    const rule=r.specialRule?' · '+sourceLink(r.specialRule,'Regla de días especiales'):'';
+    return `<li>${esc(r.date)} · R${r.grade} · ${esc(MODES[r.mode])}: ${basis} = ${money(r.gross)}. ${esc(r.status)}. ${source}${rule}.</li>`;
+  });
+  return `<h3>Guardias por fecha</h3><ul>${items.join('')}</ul>`;
+}
 function emptyReceipt(text){return `<tr><td class="vacio" colspan="3">${esc(text)}</td></tr>`;}
 function status(id,manual){$(id).textContent=manual?'Manual':'Automático';$(id).className='tag'+(manual?' manual':'');}
+function renderDocument(){
+  const values={};
+  for(const key of Object.keys(documentLabels)){
+    const input=$('document-'+key);
+    values[key]=input.value===''&&!input.validity.badInput?null:input.valueAsNumber;
+  }
+  const result=reconcileReceipt(values),valid=result.errors.length===0;
+  $('result-month').textContent='Importes del recibo';$('result-grade').textContent='';
+  $('net').textContent=$('net-bar').textContent=valid?money(result.net):'—';
+  $('result-note').textContent='El origen de los importes es la nómina que has transcrito.';
+  $('breakdown').innerHTML=valid?line('Total devengado',values.gross,'Manual')+
+    line('Seguridad Social',values.ss,'Manual','ded')+line('IRPF retenido',values.withheld,'Manual','ded')+
+    line('Demás descuentos',values.otherDeductions,'Manual','ded'):emptyReceipt('Introduce los cuatro totales del recibo.');
+  renderErrors(result.errors);
+  $('calculation-detail').innerHTML=valid?`<p>Total devengado menos Seguridad Social, IRPF y demás descuentos:</p>
+    <p>${money(values.gross)} − (${money(values.ss)}) − (${money(values.withheld)}) − (${money(values.otherDeductions)}) = <strong>${money(result.net)}</strong>.</p>`:'';
+  if(valid&&result.difference!==null)$('result-note').textContent=result.difference===0?'Coincide al céntimo con el líquido del recibo.':
+    `Líquido declarado: ${money(values.declaredNet)}. Diferencia (calculado menos declarado): ${money(result.difference)}.`;
+}
 function refresh(persist=true){
+  const fromDocument=$('receipt-mode').value==='document';
+  $('document-inputs').hidden=!fromDocument;$('estimate-inputs').hidden=fromDocument;
+  $('profile-panel').hidden=$('storage-status').hidden=$('notices-panel').parentElement.hidden=fromDocument;
+  $('receipt-kind').textContent=fromDocument?'Conciliación':'Estimación';
+  $('net-bar-label').textContent=fromDocument?'Líquido calculado':'Líquido estimado';
+  if(fromDocument){renderDocument();return;}
   let result;
   try{result=calculate(state);}catch{result={errors:['Revisa los datos introducidos. No se ha calculado un resultado con datos inválidos.']};}
   if(persist&&validate(state).length===0){const saved=saveState(state);$('storage-status').textContent=saved?'Guardado solo en este navegador. Sin historial anual.':'No se pudo guardar. El cálculo funciona, pero perderás los datos al cerrar.';}
@@ -130,32 +270,31 @@ function refresh(persist=true){
     $('rate-'+mode).textContent=r?.rate!==null&&r?.rate!==undefined?`${number(r.rate)} €/h, R${gradeOn(date,state.profile)}, ${r.status}`:'Tarifa pendiente';
   }
   state.rows.forEach((row,i)=>{
-    const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate);
+    const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate,row.hours);
     status('row-status-'+i,row.rate!==null);
-    $('row-result-'+i).textContent=r.rate===null?r.reason:`${number(r.rate)} €/h × ${number(row.hours)} h, R${gradeOn(row.date,state.profile)}, ${r.status}`;
+    $('row-result-'+i).textContent=r.rate===null?r.reason:r.shiftAmount!==undefined?`${money(r.shiftAmount)} por guardia completa de 24 h, R${gradeOn(row.date,state.profile)}`:`${number(r.rate)} €/h × ${number(row.hours)} h, R${gradeOn(row.date,state.profile)}, ${r.status}`;
   });
   renderErrors(result.errors??[]);
   $('net').textContent=$('net-bar').textContent=result.errors?.length?'—':money(result.net);
   $('result-month').textContent=monthLabel(state.month);
-  $('result-note').textContent=state.month>='2027-01'?'2027: sueldo, bases de cotización e IRPF provisionales. Revisa los supuestos.':'Estimación con supuestos. Revisa su origen debajo.';
+  $('result-note').textContent=state.month>='2027-01'?'Estimación 2027 con sueldo y topes provisionales. Consulta las reglas aplicadas.':'Estimación con supuestos. Revisa su origen debajo.';
   const gStart=gradeOn(state.month+'-01',state.profile),gEnd=gradeOn(state.month+'-'+monthDays(state.month),state.profile);
   $('result-grade').textContent=gStart===gEnd?`R${gStart||'—'}`:`R${gStart||'—'} → R${gEnd}`;
   const o=state.overrides;
   if(result.gross===undefined||result.errors?.length){$('breakdown').innerHTML=emptyReceipt('El desglose aparecerá aquí cuando los datos estén completos.');$('calculation-detail').innerHTML='<p>El resultado aparecerá cuando los datos necesarios estén completos.</p>';}
   else{
     $('breakdown').innerHTML=
-      line('Sueldo',result.fixed.salary,o.salary!==null?'Manual':state.month>='2027-01'?'Provisional · referencia salarial 2026':'Publicado · tabla SERMAS 2026')+
+      line('Sueldo',result.fixed.salary,o.salary!==null?'Manual':state.month>='2027-01'?'Provisional · sueldo 2026 × 1,045':'Publicado · tabla SERMAS 2026')+
       line('Complemento formativo',result.fixed.training,o.training!==null?'Manual':state.month>='2027-01'?'Mínimo publicado 2027 × sueldo de referencia':'Publicado · tabla SERMAS 2026')+
       line('Guardias',result.guards,result.rows.some(r=>r.status==='manual')?'Incluye tarifas manuales':'Tarifa y curso según fecha trabajada')+
       (result.extra||o.extra!==null?line('Paga extra',result.extra,o.extra!==null?'Manual':'Provisional · ponderada por curso'): '')+
       (state.vacation.enabled?line('Compensación vacacional',result.vacation,'Manual · media y fracción introducidas'): '')+
       (state.otherGross?line('Otros devengos',state.otherGross,'Manual · sujetos a IRPF y cotización'): '')+
-      line(`IRPF ${number(result.rate)} %`,result.withheld,o.tax!==null?'Manual':'Estimación AEAT · comparación oficial pendiente','ded')+
+      line(`IRPF ${number(result.rate)} %`,result.withheld,o.tax!==null?'Manual':'Estimación · algoritmo AEAT 2026','ded')+
       line('Cotizaciones',result.ss,o.ss!==null?'Manual · cuota total':'Estimadas · bases por mes de devengo','ded')+
       (state.otherDeductions?line('Otros descuentos',state.otherDeductions,'Manual','ded'): '')+
-      `<tr class="total"><th scope="row">Totales</th><td>${money(result.gross)}</td><td>${money(result.gross-result.net)}</td></tr>`;
-    const c=result.contributions;
-    $('calculation-detail').innerHTML=`<h3>Previsión del año ${state.month.slice(0,4)}</h3><p>Bruto: <strong>${money(result.annual.gross)}</strong>${state.profile.forecast.grossOverride!==null?' · manual':''}<br>Cotizaciones: ${money(result.annual.ss)}${state.profile.forecast.ssOverride!==null?' · manual':''}<br>Base para retención: ${money(result.tax.base)}<br>Reducción por rendimientos: ${money(result.tax.reduction)}<br>Cuota calculada antes del tipo: ${money(result.tax.quota)}<br>Tipo estimado: ${number(result.tax.rate)} % (mínimo 15 %). El tipo se trunca a dos decimales.</p><p>Previsión orientativa: horas repartidas entre meses de actividad; sin historial. Los ajustes mensuales no se extrapolan al año.</p><h3>Cotizaciones del trabajador</h3>${o.ss!==null?'<p>Cuota total manual: el desglose automático siguiente solo sirve como referencia; no descompone tu ajuste.</p>':''}<table class="mini-table"><tbody>${[['Contingencias comunes',c.common],['Desempleo',c.unemployment],['Formación profesional',c.training],['MEI',c.mei],['Solidaridad',c.solidarity]].map(([k,v])=>`<tr><th scope="row">${k}</th><td>${money(v)}</td></tr>`).join('')}</tbody></table><p>Prorrata del mes: ${money(result.prorata)}${o.prorata!==null?' · manual':''}. La extra cobrada no se añade otra vez a la base.</p>${result.parts.map(part=>`<h3>${esc(part.kind)} · ${monthLabel(part.month)}</h3><p>Base CC ${part.kind.startsWith('Incremento')?'adicional ':''}: ${money(part.ccBase)}<br>Base desempleo/FP ${part.kind.startsWith('Incremento')?'adicional ':''}: ${money(part.atBase)}<br>Cuota: ${money(part.total)} · MEI ${number(part.parameters.meiRate)} %<br>Límite mensual: ${money(part.parameters.maximum)} · mínimo CC ${money(part.parameters.minimumCC)} · mínimo CP ${money(part.parameters.minimumAT)}.</p>`).join('')}<h3>Guardias por fecha</h3>${result.rows.length?`<ul>${result.rows.map(r=>`<li>${esc(r.date)} · R${r.grade} · ${esc(MODES[r.mode])}: ${number(r.hours)} h × ${number(r.rate)} € = ${money(r.gross)}. ${esc(r.status)}${r.from?` desde ${esc(r.from)}`:''}.</li>`).join('')}</ul>`:'<p>Sin horas de guardia en este escenario.</p>'}`;
+      `<tr class="total"><th scope="row">Totales</th><td>${money(result.gross)}</td><td>${money(result.ss+result.withheld+result.otherDeductions)}</td></tr>`;
+    $('calculation-detail').innerHTML=netProof(result)+earningsDetail(result)+taxDetail(result)+contributionDetail(result)+guardDetail(result)+appliedReferences(result);
   }
   const warnings=result.warnings??[];
   $('warnings').innerHTML=warnings.map(w=>`<li>${esc(w)}</li>`).join('');

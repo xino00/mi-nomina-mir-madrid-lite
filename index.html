@@ -41,7 +41,7 @@
         <p class="hint">Si no encaja, desmarca la casilla e indica tu IRPF a mano en «Ajustes de esta nómina».</p>
         <details class="mas-info">
           <summary>Qué situaciones cubre</summary>
-          <p>Menor de 65 años, sin hijos ni ascendientes a cargo, discapacidad, movilidad geográfica, pensiones compensatorias, anualidades, deducción de vivienda anterior a 2013 ni rendimientos irregulares; residente fiscal en territorio común, fuera de Ceuta, Melilla y La Palma.</p>
+          <p>Menor de 65 años, sin hijos ni ascendientes a cargo, discapacidad, movilidad geográfica, pensiones compensatorias, anualidades, deducción de vivienda anterior a 2013 ni rendimientos irregulares; residente fiscal en territorio común, fuera de Ceuta, Melilla y La Palma. En 2027 el cálculo presupone que toda la remuneración corresponde a trabajo efectivo. Si incluye prestaciones, introduce el tipo de tu nómina.</p>
           <p>El cálculo automático aplica un mínimo del 15 % por relación laboral especial. Es retención, no declaración de la renta.</p>
         </details>
 
@@ -64,7 +64,7 @@
           <summary>Fin de residencia y tipo de desempleo</summary>
           <div class="field-grid">
             <label>Fin de residencia (opcional)<input id="end-date" type="date"></label>
-            <label>Desempleo aplicado<select id="unemployment"><option value="1.6">1,60 %: temporal general, supuesto provisional</option><option value="1.55">1,55 %: ajuste manual según tu nómina</option></select></label>
+            <label>Desempleo aplicado<select id="unemployment"><option value="1.6">1,60 % · MIR temporal ordinario (2026)</option><option value="1.55">1,55 % · discapacidad ≥ 33 % o ajuste según nómina</option></select></label>
           </div>
           <p class="hint">Indica el fin de residencia para no proyectar sueldo MIR después de terminar. Puedes dejar los últimos cursos vacíos si tu especialidad termina antes. La calculadora no liquida finiquitos ni sus extras pendientes: incorpóralos en la previsión manual anual.</p>
         </details>
@@ -80,6 +80,13 @@
     <div class="workspace">
       <section id="monthly" class="mes" aria-labelledby="month-title">
         <h2 id="month-title">Este mes</h2>
+        <label>Modo de cálculo<select id="receipt-mode"><option value="estimate">Estimar la nómina MIR</option><option value="document">Comprobar una nómina emitida</option></select></label>
+        <div id="document-inputs" hidden>
+          <p>Copia los totales del recibo, incluidos los devengos exentos. Escribe las deducciones en positivo y las devoluciones en negativo. Si un concepto no figura, introduce 0.</p>
+          <div id="document-fields" class="field-grid"></div>
+          <p class="hint">Sirve también para bajas, jornadas parciales, atrasos y finiquitos. Los importes de este modo se conservan solo hasta cerrar o recargar la página.</p>
+        </div>
+        <div id="estimate-inputs">
         <div class="field-grid">
           <label>Mes de cobro<input id="month" type="month" min="2026-01" max="2027-12" required></label>
           <label>Pago de guardias<select id="delay"><option value="1">A mes vencido</option><option value="0">En el mismo mes</option><option value="2">Dos meses después</option></select></label>
@@ -93,7 +100,7 @@
 
         <details id="modalities" class="subdetails">
           <summary>Localizadas, especiales y tramos con fecha</summary>
-          <p>Los tramos se suman a las horas anteriores. Para especiales introduce la tarifa final en €/h, también si son localizadas.</p>
+          <p>Los tramos se suman a las horas anteriores. Para especiales del 1 o 6 de enero y del 24, 25 o 31 de diciembre, indica las horas de ese día. Para otras fechas introduce la tarifa final en €/h de tu centro.</p>
           <div id="rows"></div>
           <button id="add-row" type="button" class="secondary">Añadir tramo</button>
         </details>
@@ -115,6 +122,7 @@
           <p class="hint">Un mes completo = 1. La fracción parcial la decides tú: no se aplica ningún divisor de días oculto. Se añade a las guardias, sin sustituirlas.</p>
           <button id="reset-month" type="button" class="secondary">Restablecer ajustes automáticos</button>
         </details>
+        </div>
       </section>
 
       <aside class="recibo-col" aria-label="Resultado de nómina">
@@ -124,7 +132,7 @@
               <h2 id="net-title">Recibo de nómina</h2>
               <p class="recibo-meta"><span id="result-month"></span><span id="result-grade"></span></p>
             </div>
-            <span class="sello">Estimación</span>
+            <span id="receipt-kind" class="sello">Estimación</span>
           </header>
           <div id="errors" role="alert"></div>
           <table class="conceptos">
@@ -153,7 +161,7 @@
         </div>
       </details>
       <details class="sources">
-        <summary><strong>Fuentes y reglas</strong><span>Revisión: 11 nov 2026</span></summary>
+        <summary><strong>Fuentes y reglas</strong><span>Revisión: 27 nov 2026</span></summary>
         <div class="letra-body">
           <p><span class="tag">Publicada</span> Cifra o regla contrastada en el original. <span class="tag provisional">Provisional</span> Referencia anterior, derivación o supuesto pendiente. <span class="tag manual">Manual</span> Dato introducido por ti.</p>
           <div id="sources"></div>
@@ -169,7 +177,7 @@
     <p>GitHub Pages recibe las peticiones habituales de visita. No se usan analítica, fuentes remotas ni cookies propias.</p>
   </footer>
 
-  <a id="net-bar-link" class="net-bar" href="#recibo"><span>Líquido estimado</span><strong id="net-bar">—</strong><span class="net-bar-ver">Ver recibo</span></a>
+  <a id="net-bar-link" class="net-bar" href="#recibo"><span id="net-bar-label">Líquido estimado</span><strong id="net-bar">—</strong><span class="net-bar-ver">Ver recibo</span></a>
   <noscript><p>Activa JavaScript para calcular. Los cálculos se realizan en tu navegador.</p></noscript>
 </body>
 </html>

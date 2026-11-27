@@ -6,3 +6,21 @@ export function round(value) {
   const scaled=Math.abs(value)*100;
   return Math.sign(value)*Math.round(scaled+4*Number.EPSILON*Math.max(1,scaled))/100;
 }
+
+// Comprueba las partidas que se presentan en el recibo, ya liquidadas a céntimos.
+// Una cuota manual sustituye a la cuota automática entera.
+export function receiptBalances(result,state) {
+  const cents = value => Math.round(value*100);
+  const sum = amounts => amounts.reduce((total,amount)=>total+cents(amount),0);
+  const guards = sum(result.rows.map(row=>row.gross));
+  const earnings = sum([result.fixed.salary,result.fixed.training,result.guards,
+    result.extra,result.vacation,state.otherGross]);
+  const deductions = sum([result.ss,result.withheld,result.otherDeductions]);
+  const contribution = state.overrides.ss === null
+    ? sum(['common','unemployment','training','mei','solidarity'].map(key=>result.contributions[key]))
+    : cents(state.overrides.ss);
+  return guards === cents(result.guards) && earnings === cents(result.gross)
+    && contribution === cents(result.ss)
+    && cents(round(result.gross*result.rate/100)) === cents(result.withheld)
+    && earnings-deductions === cents(result.net);
+}

@@ -1,6 +1,6 @@
 # Fuentes y criterios de cálculo
 
-Revisión: 11/11/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
+Revisión: 27/11/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
 
 ## Sueldo y complemento formativo
 
@@ -16,7 +16,7 @@ Revisión: 11/11/2026. «Publicada» significa contrastada en un original oficia
 
 Importes en euros, publicados. Se usan las cifras de tabla, sin reconstruir los complementos de 2026 con porcentajes aproximados.
 
-[RD 951/2026](https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf), artículo único.5 y disposición final única.b: desde 1/1/2027 los mínimos formativos son 18/28/38/48/58 % sobre sueldo para R1–R5. **Sustituyen**, no se suman al complemento anterior. El porcentaje está publicado; el sueldo base usado en 2027 mantiene provisionalmente 1.387,24 €. No se presupone un incremento salarial general aún no incorporado a las tablas contrastadas. Tampoco se incorpora el 0,5 % condicionado al IPC de 2026 mientras no se confirme su procedencia; los atrasos quedan fuera de liquidación automática.
+[RD 951/2026](https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf), artículo único.5 y disposición final única.b: desde 1/1/2027 los mínimos formativos son 18/28/38/48/58 % sobre sueldo para R1–R5. **Sustituyen**, no se suman al complemento anterior. La estimación de sueldo base 2027 es 1.449,67 € (1.387,24 × 1,045). El RD vincula el sueldo MIR al sueldo estatutario equivalente y el RDL 37/2026 establece el aumento general. El importe en euros es una proyección pendiente de tabla nominal SERMAS. Se mantiene aparte el 0,5 % de 2026 condicionado al IPC y sus posibles atrasos. [RDL 37/2026, art. 1](https://www.boe.es/eli/es/rdl/2026/11/17/37) · [Ley 55/2003, art. 42.2](https://www.boe.es/eli/es/l/2003/12/16/55/con).
 
 ## Guardias
 
@@ -33,7 +33,7 @@ Euros por hora, publicados. «Festiva» aquí comprende sábado, domingo o festi
 
 Localizada: 50 % de la presencia física; la orden lo publica y el acuerdo conserva la proporción de incremento. Se conserva la media céntima cuando existe hasta redondear el importe del concepto.
 
-Especiales: la tabla de febrero publica importes para **guardias de 24 horas** en días específicos, no una tarifa horaria MIR universal. No se ha contrastado una tarifa posterior aplicable a todas las fracciones. Lite exige tarifa final manual en todas las especiales, incluidas las localizadas; no multiplica automáticamente la tarifa festiva ni divide un importe de 24 h para presentarlo como oficial.
+El anexo V.6.2.1.b publica el importe de una guardia presencial completa de 24 h en cinco fechas especiales. Para el 1 y el 6 de enero de 2026 se aplica el importe por curso, con el 50 % en localización según la línea de guardias localizadas de la misma tabla. En las cinco fechas indicadas, el acuerdo MIR fija el doble del valor horario. La tabla de febrero confirma que la referencia para el turno especial es la hora festiva. Para fracciones y vigencias posteriores, la tarifa derivada usa el doble de la festiva vigente y se reduce a la mitad en localización. Las horas introducidas corresponden al día especial. Para otros días, se solicita tarifa manual del centro. [Acuerdo MIR de 29/11/2006, punto 5](https://www.comunidad.madrid/transparencia/sites/default/files/regulation/documents/446_560_29_noviembre_2006_residentes_0.pdf#page=2).
 
 Las horas generales se sitúan en el primer día del mes trabajado. Si hay un cambio de curso dentro de ese mes, se bloquea el resultado hasta repartirlas en tramos fechados. Cada tramo puede reunir horas de varias guardias bajo la misma tarifa. No es un calendario ni certifica una jornada individual.
 
@@ -53,23 +53,27 @@ Vacaciones, art. 28.1: media aritmética de atención continuada percibida en lo
 
 | Regla | 2026 | 2027 | Estado 2027 |
 |---|---:|---:|---|
-| Base mínima CC grupo 1 | 1.989,30 € | 1.989,30 € | Provisional, referencia 2026 |
-| Base mínima CP/paro/FP | 1.424,40 € | 1.424,40 € | Provisional, referencia 2026 |
+| Base mínima CC grupo 1 | 1.989,30 € | 2.095,20 € | Proyección proporcional al SMI, pendiente de tabla |
+| Base mínima CP/paro/FP | 1.424,40 € | 1.500,33 € | SMI × 14 / 12, pendiente de tabla |
 | Base máxima mensual | 5.101,20 € | 5.101,20 € | Provisional, referencia 2026 |
 | CC | 4,70 % | 4,70 % | Referencia 2026 |
 | FP | 0,10 % | 0,10 % | Referencia 2026 |
 | MEI | 0,15 % | 0,17 % | Publicada |
 | Solidaridad trabajador | 0,19 / 0,21 / 0,24 % | 0,23 / 0,25 / 0,29 % | Derivada, provisional |
 
+El SMI 2027 publicado es de 1.286 € al mes. El suelo estimado de CP se obtiene añadiendo la sexta parte. Para el grupo 1 se proyecta el mínimo de 2026 en proporción al cambio del SMI (1.286/1.221). El redondeo de las tablas definitivas puede cambiar el resultado. [RD 1013/2026, art. 1](https://www.boe.es/eli/es/rd/2026/11/18/1013) · [LGSS, art. 19.2](https://www.boe.es/eli/es/rdlg/2015/10/30/8/con).
+
 La solidaridad grava el exceso hasta 1,1 veces el tope, de 1,1 a 1,5 y por encima de 1,5. En 2027 la LGSS publica tipos totales 1,38/1,50/1,75 % y reparto proporcional a CC: los tipos del trabajador usados resultan de multiplicar por 4,7/28,3 y redondear a dos decimales, pendientes de contraste con orden anual 2027. Cada tramo y concepto se redondea a céntimos.
 
-**Desempleo pendiente de encuadre MIR:** la orden distingue modalidades del 1,55 % y temporal general del 1,60 %. No se ha localizado primaria específica que resuelva la adscripción ordinaria MIR. Se usa 1,60 % como supuesto provisional; se puede elegir 1,55 % como manual o introducir la cuota total. No se incorpora FOGASA empresarial a las cuotas del trabajador.
+El MIR ordinario a jornada completa tiene contrato 408, relación especial 9902. La combinación de ese encuadre con el art. 33.2.a de la orden da un 1,60 % a cargo del trabajador en 2026. La orden establece un 1,55 % en caso de discapacidad reconocida igual o superior al 33 %. El selector permite ajustar el tipo. FOGASA es una cuota empresarial. [TGSS, Boletín RED 2012/11, pág. 1](https://www.seg-social.es/wps/wcm/connect/wss/599102f2-371f-421b-8160-acebd76029a2/2012-11_V1.pdf?MOD=AJPERES) · [Orden PJC/297/2026, art. 33](https://www.boe.es/eli/es/o/2026/03/30/pjc297).
+
+En los límites de cotización del personal mensual, el mes completo equivale a 30 días. En el alta o cese durante el mes, la proporción se obtiene con los días de alta. [TGSS, reglas de control de bases con ajuste mensual, apartados 6.1 y 6.2](https://www.seg-social.es/wps/wcm/connect/wss/b86a3dba-9bce-4c87-9d0c-f357d382a76b/Reglas%2Bpara%2Bdeterminar%2Bel%2Bcontrol%2Bde%2Bbases%2Bcon%2Bajuste%2Bmensual.pdf?MOD=AJPERES).
 
 Las guardias se agrupan por mes trabajado. Para el mes actual se calcula la base con su fijo, prorrata y devengos. Para cada mes anterior, se suma la diferencia entre su cotización con todas las guardias y sin ellas. Así se respeta el suelo y el tope de ese período, y no se carga otra vez la cuota fija. Si existieron otros devengos anteriores no representados, debe ajustarse la cuota. Guardias anteriores a 2026 exigen tarifa y cuota total manuales.
 
 ## Retención IRPF
 
-[AEAT: algoritmos y servicio 2026](https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml). Originales: [enero–9 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/ALGORITMO_2026.pdf) y [desde 10 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/Algoritmo%20Retenciones-2026_10sept.pdf), páginas 10, 22–24 y 29–33. Los cambios temporales no alteran el subconjunto peninsular admitido. Para 2027 se mantiene provisionalmente el algoritmo 2026.
+[AEAT: algoritmos y servicio 2026](https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml). Originales: [enero–9 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/ALGORITMO_2026.pdf) y [desde 10 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/Algoritmo%20Retenciones-2026_10sept.pdf), páginas 10, 22–24 y 29–33. Los cambios temporales no alteran el subconjunto peninsular admitido. Desde enero de 2027 se incorpora la minoración publicada para rendimientos derivados de trabajo efectivo. Hasta 18.004 € anuales puede minorar hasta 1.033,58 € de cuota, con reducción progresiva del 20 % del exceso y límite de la cuota disponible. Para retribuciones mixtas con prestaciones, se requiere el tipo aplicable según nómina. Las demás reglas se proyectan desde 2026 a la espera del algoritmo AEAT del ejercicio. [RDL 38/2026, art. 6](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24120#a6).
 
 Formulario acotado: menor de 65 años, situaciones 2 o 3 sin descendientes, ascendientes, discapacidad, movilidad geográfica, vivienda anterior a 2013, pensiones compensatorias, anualidades ni rendimientos irregulares; territorio común fuera de territorios bonificados. Otras circunstancias exigen porcentaje manual. No admite como automático atrasos de ejercicios anteriores, regímenes especiales ni rentas distintas del trabajo ordinario.
 
@@ -79,7 +83,7 @@ El mínimo del 15 % se aplica por la relación laboral especial del RD 1146/2006
 
 Los acumulados permiten estimar el tipo sobre el bruto restante. **No reproducen todas las regularizaciones legales**: la causa por variación de ingresos necesita además datos del cálculo anterior para límites del art. 87.5. Se etiqueta como estimación, no como regularización oficial completa.
 
-El servicio web AEAT exige NIF válido. No se han enviado identificadores de personas para pruebas. La comparación interactiva está **pendiente**; los tests numéricos derivan independientemente del PDF oficial y no sustituyen esa comparación.
+Se han cotejado casos sintéticos de ambos períodos de 2026 con el servicio oficial de pruebas para externos. Los datos de entrada, las cifras devueltas y los sellos de respuesta figuran en las pruebas fiscales del repositorio. La aplicación sigue calculando localmente. [AEAT, especificación del servicio, págs. 2–4](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/espeSWRET_2026.pdf).
 
 ## Jornada desde septiembre de 2027
 

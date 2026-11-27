@@ -21,13 +21,13 @@ test('Julio cobra junio antiguo; agosto cobra julio nuevo',()=>{
 });
 test('Diciembre cobrado enero: tarifa, curso y MEI por fecha de devengo',()=>{
   const s=scenario();s.month='2027-01';s.hours.labour=17;
-  const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.guards,267.75);assert.equal(r.fixed.training,388.43);
+  const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.guards,267.75);assert.equal(r.fixed.training,405.91);
   assert.equal(r.parts[0].parameters.meiRate,.17);assert.equal(r.parts[1].parameters.meiRate,.15);assert.equal(r.rows[0].grade,2);assert.equal(r.rows[0].rate,15.75);
   s.month='2027-02';assert.equal(calculate(s).guards,281.18);
 });
 for(let g=1;g<=5;g++)test(`2027 R${g}: sustituye complemento y no incrementa guardias duplicadas`,()=>{
   const s=scenario(g);s.month='2027-01';s.delay=0;s.hours.labour=10;
-  const r=calculate(s);assert.equal(r.fixed.training,Math.round(1387.24*[.18,.28,.38,.48,.58][g-1]*100)/100);assert.equal(r.guards,[137.8,165.4,192.8,220.4,220.4][g-1]);
+  const r=calculate(s);assert.equal(r.fixed.salary,1449.67);assert.equal(r.fixed.training,[260.94,405.91,550.87,695.84,840.81][g-1]);assert.equal(r.guards,[137.8,165.4,192.8,220.4,220.4][g-1]);
 });
 test('Septiembre 2027 informa de jornada sin recortar horas',()=>{
   const s=scenario();s.month='2027-08';s.hours.labour=120;const a=calculate(s);
@@ -57,7 +57,7 @@ test('Extra no duplica SS; prorrata anualiza el devengo del fijo vigente',()=>{
   s.overrides.extra=9999;const b=monthlyRaw(s);assert.equal(a.ss,b.ss);assert.equal(b.extra,9999);
 });
 test('Extra junio2027 aplica nueva formación a todos los grados ponderados',()=>{
-  const s=scenario();s.profile.gradeDates[2]='2027-07-01';assert.equal(extraFor('2027-06',s.profile),1775.67);
+  const s=scenario();s.profile.gradeDates[2]='2027-07-01';assert.equal(extraFor('2027-06',s.profile),1855.58);
 });
 test('Ajustes manuales todos reversibles, cero conservado',()=>{
   const s=scenario(),before=calculate(s);s.overrides.tax=0;s.overrides.ss=0;s.overrides.salary=1000;s.overrides.training=0;s.overrides.extra=0;s.overrides.prorata=0;
@@ -72,7 +72,9 @@ test('Situación no cubierta requiere porcentaje manual',()=>{
 });
 test('Anual insuficiente bloquea IRPF automático y acumulados de otro año también',()=>{
   const s=scenario();s.profile.forecast.grossOverride=0;s.profile.forecast.ssOverride=0;assert.ok(calculate(s).errors.some(e=>e.includes('previsión anual')));
-  s.overrides.tax=20;assert.deepEqual(calculate(s).errors,[]);s.profile.accumulated.enabled=true;s.profile.accumulated.year=2027;assert.ok(calculate(s).errors.some(e=>e.includes('otro año')));
+  s.overrides.tax=20;s.profile.accumulated.enabled=true;s.profile.accumulated.year=2027;
+  assert.deepEqual(calculate(s).errors,[]);
+  s.overrides.tax=null;assert.ok(calculate(s).errors.some(e=>e.includes('otro año')));
 });
 test('R1 alta parcial conserva íntegramente las horas previstas, sin pago diferido',()=>{
   const s=defaultState();s.configured=true;s.delay=0;s.profile.gradeDates=['2026-06-30','','','',''];s.profile.forecast.labour=700;
@@ -127,4 +129,68 @@ test('Previsión diferida conserva otros devengos en la base previa y no duplica
   s.profile.forecast.labour=2400;s.profile.forecast.holiday=0;s.profile.forecast.specialGross=24000;
   s.delay=0;const a=annualForecast(s);s.delay=1;const b=annualForecast(s);
   assert.equal(a.ss,4096.92);assert.ok(b.ss<a.ss);assert.ok(b.ss>3900);
+});
+
+test('Guardia completa de Reyes de 2026, R2 presencial y localizada hasta el líquido',()=>{
+  const s=scenario();s.month='2026-01';s.profile.gradeDates=['2024-09-01','2025-09-01','','',''];s.overrides.tax=15;
+  s.rows=[{date:'2026-01-06',mode:'special',hours:24,rate:null}];
+  for(const [mode,grossShift,ss,irpf,net] of [
+    ['special',833.28,179.63,370.47,1919.71],['locatedSpecial',416.64,152.35,307.98,1592.84],
+  ]){
+    s.rows[0].mode=mode;const r=calculate(s);
+    assert.deepEqual(r.errors,[]);assert.equal(r.rows[0].shiftAmount,grossShift);
+    assert.deepEqual([r.guards,r.ss,r.withheld,r.net],[grossShift,ss,irpf,net]);
+  }
+  s.rows[0].hours=8;assert.equal(calculate(s).guards,138.88);
+});
+
+test('El acuerdo MIR se aplica por hora en cinco días especiales y conserva la vigencia del tramo',()=>{
+  const dates=[
+    ['2026-12-24',36.46],['2026-12-25',36.46],['2026-12-31',36.46],
+    ['2027-01-01',38.28],['2027-01-06',38.28],
+  ];
+  for(const [date,hourly] of dates){
+    assert.equal(rateFor(date,2,'special',null,3.5).rate,hourly);
+    assert.equal(rateFor(date,2,'locatedSpecial',null,3.5).rate,hourly/2);
+  }
+  assert.equal(rateFor('2027-01-05',2,'special',null,12).rate,null);
+});
+
+test('La tarifa manual no crea servicios fuera del contrato, pero permite cobro posterior',()=>{
+  const s=scenario();s.month='2026-11';s.profile.endDate='2026-10-14';s.overrides.tax=15;
+  s.rows=[{date:'2026-10-15',mode:'labour',hours:10,rate:20}];
+  assert.match(calculate(s).errors.join(' '),/fuera del período/);assert.equal(calculate(s).net,undefined);
+  s.rows[0].date='2026-10-14';const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.equal(r.fixed.total,0);assert.equal(r.guards,200);assert.equal(r.parts[1].parameters.contributionDays,14);
+  s.otherGross=50;assert.equal(calculate(s).net,undefined);
+  s.overrides.ss=10;assert.equal(calculate(s).net,202.5);
+});
+
+test('Alta de un día en junio de 2026, neto y retención manual',()=>{
+  const s=scenario();s.month='2026-06';s.profile.gradeDates=['2026-06-30','','','',''];s.overrides.tax=15;
+  const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.deepEqual([r.gross,r.prorata,r.parts[0].ccBase,r.ss,r.withheld,r.net],[50.85,8.48,66.31,4.23,7.63,38.99]);
+});
+
+test('Patrón anual tras el cese: cobra en enero solo un mes de guardias del año anterior',()=>{
+  const s=scenario();s.month='2027-01';s.profile.endDate='2026-12-31';s.profile.gradeDates=['2025-01-01','2026-01-01','','',''];
+  s.profile.forecast.labour=120;s.profile.forecast.holiday=0;
+  // 120 h de patrón / 12 meses trabajados × 15,75 €/h en diciembre.
+  assert.equal(annualForecast(s).gross,157.50);
+});
+
+test('Un ajuste no expresado a céntimos impide devolver una cifra neta',()=>{
+  const s=scenario();s.otherDeductions=0.005;
+  assert.equal(calculate(s).net,undefined);assert.match(calculate(s).errors.join(' '),/dos decimales/);
+  s.otherDeductions=0;s.overrides.tax=15.001;
+  assert.equal(calculate(s).net,undefined);
+});
+
+test('La última nómina concilia con la previsión y los acumulados al céntimo',()=>{
+  const s=scenario();s.overrides.salary=3051.11;s.overrides.training=0;
+  s.profile.forecast.grossOverride=27051.17;
+  s.profile.accumulated={enabled:true,year:2026,gross:24000.06,withheld:3000};
+  assert.deepEqual(calculate(s).errors,[]);
+  s.profile.forecast.grossOverride=27051.16;
+  assert.equal(calculate(s).net,undefined);
 });

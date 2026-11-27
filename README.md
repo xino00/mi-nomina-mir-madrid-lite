@@ -6,16 +6,18 @@ Calculadora estática mensual para MIR R1–R5 del SERMAS, jornada completa y si
 
 Configura fechas de curso, circunstancias fiscales y previsión anual; introduce las horas del mes. Solo se guarda el perfil y un escenario actual en `localStorage`. No hay cuenta, servidor de cálculo, historial, calendario ni importación de nóminas. «Borrar mis datos» elimina exclusivamente la clave de Lite.
 
-Es una estimación, no una liquidación oficial. Los supuestos y parámetros provisionales aparecen en la web. Las situaciones fiscales no admitidas exigen porcentaje manual. Bajas, jornada parcial, finiquitos y atrasos complejos no se liquidan automáticamente.
+El modo **Comprobar una nómina emitida** obtiene el líquido de cuatro totales del recibo y permite compararlo con el importe declarado. Sirve también para bajas, jornadas parciales, exenciones, finiquitos y atrasos. Esos importes se conservan solo en la página abierta.
+
+El modo automático ofrece una estimación. Los supuestos y parámetros provisionales aparecen en la web. Las situaciones fiscales no admitidas exigen porcentaje manual. Bajas, jornada parcial, finiquitos y atrasos complejos no se liquidan automáticamente.
 
 ## Criterios esenciales
 
 - Guardias por fecha trabajada, a mes vencido por defecto. Julio de 2026 y enero de 2027 son vigencias distintas; no se acumula un incremento sobre sus importes publicados.
-- Formación 2027: 18/28/38/48/58 % del sueldo, sustituyendo el complemento anterior. Sueldo base 2027 provisional, referencia 2026.
-- Cotización por mes devengado, con bases CC y CP distintas, prorrata, topes, MEI y solidaridad. Desempleo MIR: supuesto provisional 1,60 %, corregible.
+- Formación 2027: 18/28/38/48/58 % del sueldo, sustituyendo el complemento anterior. Sueldo base 2027 estimado en 1.449,67 € con el incremento del 4,5 %, pendiente de tabla SERMAS.
+- Cotización por mes devengado, con bases CC y CP distintas, prorrata, topes, MEI y solidaridad. Desempleo MIR ordinario del 1,60 % en 2026, ajustable.
 - Extra semestral y prorrata estimadas con criterio explícito; admite importes manuales.
-- Especiales: tarifa manual. Vacaciones: media introducida por el usuario y fracción expresa del mes, sin divisor oculto.
-- IRPF: subconjunto del algoritmo AEAT de 2026; 2027 mantiene referencia provisional. El contraste contra el servicio interactivo AEAT sigue pendiente, porque requiere NIF; los casos de pruebas derivan del PDF oficial.
+- Especiales del 1 y 6 de enero y 24, 25 y 31 de diciembre por tabla o regla horaria. Se admite la tarifa del centro. Vacaciones: media introducida por el usuario y fracción expresa del mes, sin divisor oculto.
+- IRPF: subconjunto del algoritmo AEAT de 2026; 2027 incorpora la minoración de cuota del RDL 38/2026 y mantiene el resto del algoritmo como referencia provisional. Casos sintéticos contrastados con el servicio de pruebas de la AEAT en los dos períodos de 2026.
 
 Consulta [fuentes, cifras y criterios](docs/FUENTES.md) y [verificación y límites](docs/VERIFICACION.md).
 
@@ -41,4 +43,4 @@ Abre `http://127.0.0.1:4187`. `build` prepara `dist/` a partir de una lista expl
 
 La aplicación anterior `xino00/mi-nomina-mir-madrid` permanece independiente. Esta versión revisa las ideas de selección temporal de tarifas, precedencia manual y cotización incremental de su motor; no importa sus datos ni sus integraciones.
 
-Última revisión normativa: **11 de noviembre de 2026**. Las actualizaciones se incorporarán mediante nuevas versiones del repositorio.
+Última revisión normativa: **27 de noviembre de 2026**. Las actualizaciones se incorporarán mediante nuevas versiones del repositorio.

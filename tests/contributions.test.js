@@ -87,13 +87,19 @@ test('2027 cambia MEI y solidaridad, conservando bases identificadas como provis
   assert.equal(result2027.parameters.status.bases, 'provisional');
   assert.equal(result2027.parameters.status.solidarity, 'provisional');
   assert.equal(result2027.provisional, true);
+  const low = contributionFor(month({year: 2027, fixed: 1000, prorata: 0}));
+  assert.equal(low.ccBase, 2095.20);
+  assert.equal(low.atBase, 1500.33);
+  // 98,47 + 24,01 + 1,50 + 3,56, con el grupo 1 proyectado.
+  assert.equal(low.total, 127.54);
 });
 
 test('el ajuste de desempleo 1,55 % queda marcado como manual', () => {
   const result = contributionFor(month({ unemploymentRate: 1.55 }));
   assert.equal(result.unemployment, 36.17);
   assert.equal(result.parameters.status.unemployment, 'manual');
-  assert.equal(contributionFor(month()).parameters.status.unemployment, 'provisional');
+  assert.equal(contributionFor(month()).parameters.status.unemployment, 'publicada');
+  assert.equal(contributionFor(month({year: 2027})).parameters.status.unemployment, 'provisional');
 });
 
 test('la extra no tiene un segundo cargo: solo se usa la prorrata explícita', () => {
@@ -132,4 +138,33 @@ test('casos calculados independientemente al cruzar el mínimo y el máximo', ()
   const high = contributionFor(month({ fixed: 6000, prorata: 0 }));
   assert.equal(high.solidarity, 1.79);
   assert.equal(high.total, 335.92);
+});
+
+test('alta de un día en grupo 1: bases mínimas diarias y cuota del trabajador', () => {
+  const result = contributionFor(month({fixed: 42, prorata: 0, contributionDays: 1}));
+  assert.equal(result.ccBase, 66.31);
+  assert.equal(result.atBase, 47.48);
+  assert.equal(result.total, 4.03);
+});
+
+test('guardias liquidadas sobre 15 días de alta: tope y tramos de solidaridad del período', () => {
+  const input = month({fixed: 1000, prorata: 0, contributionDays: 15, guards: 3000});
+  const result = contributionIncrement(input);
+  assert.equal(result.before.total, 65.5);
+  assert.equal(result.after.total, 170.11);
+  assert.equal(result.total, 104.61);
+  assert.equal(result.after.ccBase, 2550.60);
+  assert.deepEqual(result.solidarityBases, [255.06, 1020.24, 174.10]);
+  assert.deepEqual(result.solidarityAmounts, [0.48, 2.14, 0.42]);
+});
+
+test('alta expresa con remuneración cero y mes posterior al cese tienen distinta obligación', () => {
+  const empty = month({fixed: 0, prorata: 0});
+  assert.equal(contributionFor({...empty, contributionDays: 29}).total, 116.67);
+  assert.equal(contributionFor({...empty, contributionDays: 0}).total, 0);
+  // Un cobro de otro período no genera obligación de cotizar en este mes.
+  assert.equal(contributionFor({...empty, other: 100, contributionDays: 0}).total, 0);
+  for (const days of [-1, 31, 0.5, NaN, '15', null]) {
+    assert.throws(() => contributionFor({...empty, contributionDays: days}), RangeError);
+  }
 });
