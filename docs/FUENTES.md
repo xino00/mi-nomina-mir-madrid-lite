@@ -1,6 +1,6 @@
 # Fuentes y criterios de cálculo
 
-Revisión: 27/11/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
+Revisión: 06/12/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
 
 ## Sueldo y complemento formativo
 
@@ -22,14 +22,14 @@ Importes en euros, publicados. Se usan las cifras de tabla, sin reconstruir los 
 
 Anexo V.6.2.1 de la orden anterior, y [Acuerdo del Consejo de Gobierno de 22/7/2026, BOCM 30/7/2026](https://www.bocm.es/boletin/CM_Orden_BOCM/2026/07/30/BOCM-20260730-9.PDF), apartados 1.1 y 2 (páginas 52 y 55), vigencias y localización en apartados 3 y 4 (página 56).
 
-| Curso | Ene–jun 2026 laborable / festiva | Jul–dic 2026 laborable / festiva | Ene 2027 laborable / festiva |
-|---|---|---|---|
-| R1 | 12,50 / 14,87 | 13,13 / 15,61 | 13,78 / 16,39 |
-| R2 | 15,00 / 17,36 | 15,75 / 18,23 | 16,54 / 19,14 |
-| R3 | 17,49 / 19,85 | 18,36 / 20,84 | 19,28 / 21,88 |
-| R4–R5 | 19,99 / 22,33 | 20,99 / 23,45 | 22,04 / 24,62 |
+| Curso | Ene–jun 2026 laborable / festiva | Jul–dic 2026 laborable / festiva | Ene 2027 base publicada | Ene 2027 con +4,5 % (proyección) |
+|---|---|---|---|---|
+| R1 | 12,50 / 14,87 | 13,13 / 15,61 | 13,78 / 16,39 | 14,40 / 17,13 |
+| R2 | 15,00 / 17,36 | 15,75 / 18,23 | 16,54 / 19,14 | 17,28 / 20,00 |
+| R3 | 17,49 / 19,85 | 18,36 / 20,84 | 19,28 / 21,88 | 20,15 / 22,86 |
+| R4–R5 | 19,99 / 22,33 | 20,99 / 23,45 | 22,04 / 24,62 | 23,03 / 25,73 |
 
-Euros por hora, publicados. «Festiva» aquí comprende sábado, domingo o festivo, según selección del usuario; no hay calendario que lo deduzca. El acuerdo establece efectos en el mes de aprobación (julio), pago a mes vencido y nuevas cuantías para actividad desde enero de 2027. Se aplican literalmente, sin multiplicar nuevamente por un incremento.
+Euros por hora; la última columna es una proyección, no una tarifa definitiva. «Festiva» aquí comprende sábado, domingo o festivo, según selección del usuario; no hay calendario que lo deduzca. El acuerdo establece efectos en el mes de aprobación (julio), pago a mes vencido y nuevas cuantías para actividad desde enero de 2027. Su apartado 3 preserva las actualizaciones salariales posteriores; el [acta de la Mesa Sectorial de 22/05/2026, págs. 2 y 8](https://www.comunidad.madrid/docs/2026-12/rrhh-actas_de_la_mesa_sectorial-acta-5-reunion-ext-22-mayo-2.pdf#page=8) indica que las cuantías de 2027 se calcularon sobre la referencia 2026 y recibirían la actualización que correspondiera. Por defecto se aplica el 4,5 % del [RDL 37/2026](https://www.boe.es/eli/es/rdl/2026/11/17/37) una sola vez sobre las tarifas base 2027, redondeando la hora presencial a céntimos antes de aplicar las reglas de localización o día especial. Quedan fuera el 0,5 % de 2026 condicionado al IPC y sus atrasos. El selector permite conservar la tabla base publicada sin el 4,5 %. No afecta a fechas trabajadas en 2026 aunque se cobren en 2027, y una tarifa manual prevalece. La previsión anual utiliza la misma opción.
 
 Localizada: 50 % de la presencia física; la orden lo publica y el acuerdo conserva la proporción de incremento. Se conserva la media céntima cuando existe hasta redondear el importe del concepto.
 

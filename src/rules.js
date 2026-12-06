@@ -1,11 +1,12 @@
-// Valores transcritos de los originales. Nunca se aplica un incremento general
-// encima de una tabla que ya publica importes totales.
-export const REVIEWED = '2026-11-27';
+// Las tablas conservan los importes de los originales. La revisión general de
+// guardias 2027 se modela como una proyección independiente y seleccionable.
+export const REVIEWED = '2026-12-06';
 export const SOURCES = {
   salary: {title:'Orden de nóminas SERMAS 2026', url:'https://www.bocm.es/boletin/CM_Orden_BOCM/2026/02/09/BOCM-20260209-6.PDF', location:'Arts. 13.2–3 y 28, págs. 35 y 43; anexo V.6, pág. 78 del boletín', from:'2026-01-01', status:'publicada'},
   salary2027: {title:'RDL 37/2026 · incremento retributivo 2027',url:'https://www.boe.es/eli/es/rdl/2026/11/17/37',location:'Art. 1.1 y 1.6, incremento del 4,5 % sobre la referencia de cierre de 2026',from:'2027-01-01',status:'publicada'},
   estatutario: {title:'Estatuto Marco del personal estatutario',url:'https://www.boe.es/eli/es/l/2003/12/16/55/con#a42',location:'Art. 42.2, equivalencia del sueldo base estatutario con los Presupuestos Generales del Estado',from:'2003-12-18',status:'publicada'},
   guards: {title:'Acuerdo de guardias 2026–2027', url:'https://www.bocm.es/boletin/CM_Orden_BOCM/2026/07/30/BOCM-20260730-9.PDF', location:'Apartados 1.1, 2, 3 y 4; págs. 52, 55 y 56', from:'2026-07-01', status:'publicada'},
+  guardUpdate2027: {title:'SERMAS · acta de la Mesa Sectorial (22/05/2026)',url:'https://www.comunidad.madrid/docs/2026-12/rrhh-actas_de_la_mesa_sectorial-acta-5-reunion-ext-22-mayo-2.pdf#page=8',location:'Págs. 2 y 8: actualización retributiva sobre las cuantías de atención continuada de 2027; no es una tabla definitiva',from:'2027-01-01',status:'provisional'},
   specialGuards: {title:'SERMAS · guardias MIR en fechas especiales',url:'https://www.comunidad.madrid/docs/assets/2022/03/21/rrhh-carrera_profesional-acuerdo_25_enero_2007.pdf',location:'BOCM 7/2/2007, pág. 16, anexo III, primero.5, último párrafo: doble valor por hora',from:'2007-02-07',status:'publicada'},
   training: {title:'RD 951/2026 · formación y jornada', url:'https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf', location:'Art. único.4–5 y disposición final única', from:'2027-01-01', status:'publicada'},
   residence: {title:'RD 1146/2006 · relación de residencia', url:'https://www.boe.es/eli/es/rd/2006/10/06/1146/con', location:'Art. 7.2: dos extras semestrales', from:'2006-10-08', status:'publicada'},
@@ -20,6 +21,8 @@ export const SOURCES = {
 };
 export const SALARY_2026 = 1387.24;
 // Estimación a céntimos sobre 1.387,24 × 1,045. Pendiente del cierre IPC y tabla SERMAS.
+// RDL 37/2026. Se excluye el 0,5 % de 2026 condicionado al IPC.
+export const GENERAL_INCREASE_2027 = 0.045;
 export const SALARY_2027 = 1449.67;
 export const TRAINING_2026 = [138.31,249.29,388.01,526.74,665.46];
 export const TRAINING_2027 = [.18,.28,.38,.48,.58];

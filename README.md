@@ -12,7 +12,7 @@ El modo automático ofrece una estimación. Los supuestos y parámetros provisio
 
 ## Criterios esenciales
 
-- Guardias por fecha trabajada, a mes vencido por defecto. Julio de 2026 y enero de 2027 son vigencias distintas; no se acumula un incremento sobre sus importes publicados.
+- Guardias por fecha trabajada, a mes vencido por defecto. Julio de 2026 y enero de 2027 son vigencias distintas. Para las guardias trabajadas en 2027 se proyecta por defecto el 4,5 % general sobre la tabla publicada en julio, pendiente de la tabla definitiva del SERMAS. Puedes desmarcarlo para comparar el importe sin esa actualización. No se aplica a 2026 ni a tarifas manuales.
 - Formación 2027: 18/28/38/48/58 % del sueldo, sustituyendo el complemento anterior. Sueldo base 2027 estimado en 1.449,67 € con el incremento del 4,5 %, pendiente de tabla SERMAS.
 - Cotización por mes devengado, con bases CC y CP distintas, prorrata, topes, MEI y solidaridad. Desempleo MIR ordinario del 1,60 % en 2026, ajustable.
 - Extra semestral y prorrata estimadas con criterio explícito; admite importes manuales.
@@ -43,4 +43,4 @@ Abre `http://127.0.0.1:4187`. `build` prepara `dist/` a partir de una lista expl
 
 La aplicación anterior `xino00/mi-nomina-mir-madrid` permanece independiente. Esta versión revisa las ideas de selección temporal de tarifas, precedencia manual y cotización incremental de su motor; no importa sus datos ni sus integraciones.
 
-Última revisión normativa: **27 de noviembre de 2026**. Las actualizaciones se incorporarán mediante nuevas versiones del repositorio.
+Última revisión normativa: **6 de diciembre de 2026**. Las actualizaciones se incorporarán mediante nuevas versiones del repositorio.
