@@ -5,7 +5,7 @@ export function defaultState() {
     profile:{endDate:'',gradeDates:['2026-01-01','2027-01-01','2028-01-01','2029-01-01','2030-01-01'], situation:'3', supported:true, unemploymentRate:1.6,
       forecast:{labour:0,holiday:0,locatedLabour:0,locatedHoliday:0,specialGross:0,otherGross:0,grossOverride:null,ssOverride:null},
       accumulated:{enabled:false,year:2026,gross:0,withheld:0}},
-    month:'2026-11', delay:1,
+    month:'2026-11', delay:1, projectGuardIncrease2027:true,
     hours:{labour:0,holiday:0}, rows:[],
     overrides:{tax:null,ss:null,salary:null,training:null,extra:null,prorata:null,labour:null,holiday:null},
     vacation:{enabled:false,average:0,fraction:1}, otherGross:0,otherDeductions:0,
@@ -20,6 +20,8 @@ export function loadState(storage) {
     const raw=storage.getItem(STORAGE_KEY);
     if(!raw)return {state:defaultState(),error:false};
     const s=JSON.parse(raw), d=defaultState();
+    // Conserva los escenarios v1 previos y solo añade el nuevo selector.
+    if(s?.version===1&&!Object.hasOwn(s,'projectGuardIncrease2027'))s.projectGuardIncrease2027=d.projectGuardIncrease2027;
     if(!validShape(s,d))throw Error();
     return {state:s,error:false};
   } catch {return {state:defaultState(),error:true};}

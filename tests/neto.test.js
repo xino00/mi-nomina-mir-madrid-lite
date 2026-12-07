@@ -26,19 +26,20 @@ function employeeQuota(month, index, variables) {
     + Math.round(cp*10/10000) + Math.round(cc*(month<'2027'?15:17)/10000);
 }
 for(let index=0;index<5;index++){
-  test(`Neto R${index+1} al céntimo en 24 meses × 3 plazos de cobro`,()=>{
-    for(let offset=0;offset<24;offset++)for(const delay of [0,1,2]){
+  test(`Neto R${index+1} al céntimo en 24 meses × 3 plazos de cobro × 2 modos de tarifa`,()=>{
+    for(let offset=0;offset<24;offset++)for(const delay of [0,1,2])for(const projectGuardIncrease2027 of [false,true]){
       const monthAt=n=>new Date(Date.UTC(2026,n,1)).toISOString().slice(0,7);
       const month=monthAt(offset), worked=monthAt(offset-delay);
       const s=defaultState();
-      s.configured=true;s.month=month;s.delay=delay;
+      s.configured=true;s.month=month;s.delay=delay;s.projectGuardIncrease2027=projectGuardIncrease2027;
       // Curso constante durante el período de cada simulación, incluidas sus extras.
       s.profile.gradeDates=Array.from({length:5},(_,i)=>i<=index?`${2019+i}-01-01`:'');
       s.profile.forecast.grossOverride=30000;s.profile.forecast.ssOverride=1950;
       // Caso de la escala AEAT: (26.050 € de base, cuota 4.926 €) / 30.000 €.
       const era=worked<'2026-07'?0:worked<'2027'?1:2;
       const prior=worked<'2026';
-      const labour=prior?1400:rates[era][0][index], holiday=prior?1800:rates[era][1][index];
+      const applyUpdate=cents=>era===2&&projectGuardIncrease2027?Math.round(cents*1045/1000):cents;
+      const labour=prior?1400:applyUpdate(rates[era][0][index]), holiday=prior?1800:applyUpdate(rates[era][1][index]);
       s.hours={labour:17,holiday:24};
       if(prior)Object.assign(s.overrides,{labour:14,holiday:18,ss:150});
       s.rows=[
@@ -58,7 +59,7 @@ for(let index=0;index<5;index++){
       else if(delay)ss+=employeeQuota(worked,index,guards)-employeeQuota(worked,index,0);
       const withheld=Math.round(gross*1642/10000), net=gross-ss-withheld-1347;
       const r=calculate(s);
-      const label=`${month} · R${index+1} · retraso ${delay}`;
+      const label=`${month} · R${index+1} · retraso ${delay} · actualización ${projectGuardIncrease2027}`;
       assert.deepEqual(r.errors,[],label);
       assert.deepEqual([r.guards,r.gross,r.ss,r.rate,r.withheld,r.net],
         [guards/100,gross/100,ss/100,16.42,withheld/100,net/100],label);

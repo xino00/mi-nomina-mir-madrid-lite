@@ -1,4 +1,4 @@
-import {SALARY_2026,SALARY_2027,TRAINING_2026,TRAINING_2027,GUARD_TABLES,SPECIAL_SHIFT_JAN_2026,MODES} from './rules.js';
+import {SALARY_2026,SALARY_2027,TRAINING_2026,TRAINING_2027,GENERAL_INCREASE_2027,GUARD_TABLES,SPECIAL_SHIFT_JAN_2026,MODES} from './rules.js';
 import {contributionFor,contributionIncrement} from './contributions.js';
 import {estimateTax} from './tax.js';
 import {validShape} from './state.js';
@@ -42,11 +42,14 @@ export function extraFor(month,profile,overrides={}){
 export function prorataFor(month,profile,overrides={}) {
   return round(fixedFor(month,profile,overrides).total*2/12);
 }
-export function rateFor(date,grade,mode,manual=null,hours=0){
+export function rateFor(date,grade,mode,manual=null,hours=0,projectGuardIncrease2027=true){
   if(!grade)return {rate:null,status:'manual',reason:'La fecha trabajada queda fuera del período de residencia. Revisa la fecha o el perfil.'};
   if(manual!==null)return {rate:manual,status:'manual',source:null,from:date};
   const table=GUARD_TABLES.filter(t=>t.from<=date).at(-1);
   if(!table||date>'2027-12-31')return {rate:null,status:'manual',reason:'Fecha fuera de las tablas 2026–2027: introduce tarifa manual.'};
+  const projected=table.from==='2027-01-01'&&projectGuardIncrease2027;
+  const hourly=kind=>projected?round(table[kind][grade-1]*(1+GENERAL_INCREASE_2027)):table[kind][grade-1];
+  const projection=projected?{projectionRule:'guardUpdate2027'}:{};
   if(mode==='special'||mode==='locatedSpecial'){
     if(!['01-01','01-06','12-24','12-25','12-31'].includes(date.slice(5))){
       return {rate:null,status:'manual',reason:'Para esta fecha no consta tarifa MIR especial automática. Revisa el día o introduce una tarifa contrastada.'};
@@ -55,11 +58,11 @@ export function rateFor(date,grade,mode,manual=null,hours=0){
       const shiftAmount=round(SPECIAL_SHIFT_JAN_2026[grade-1]*(mode==='special'?1:0.5));
       return {shiftAmount,rate:shiftAmount/24,status:'publicada',source:'salary',from:'2026-01-01'};
     }
-    return {rate:table.holiday[grade-1]*(mode==='special'?2:1),status:'derivada',source:table.source,specialRule:'specialGuards',from:table.from};
+    return {rate:hourly('holiday')*(mode==='special'?2:1),status:projected?'provisional':'derivada',source:table.source,specialRule:'specialGuards',from:table.from,...projection};
   }
   const located=mode.startsWith('located'), kind=mode.toLowerCase().includes('holiday')?'holiday':'labour';
   // Se conserva la media céntima del 50% hasta redondear el importe del concepto.
-  return {rate:table[kind][grade-1]*(located?.5:1),status:table.status,source:table.source,from:table.from};
+  return {rate:hourly(kind)*(located?.5:1),status:projected?'provisional':table.status,source:table.source,from:table.from,...projection};
 }
 export function validate(state){
   const errors=[];
@@ -96,7 +99,7 @@ export function validate(state){
 export function guardRows(state){
   const date=addMonth(state.month,-state.delay)+'-01';
   return ['labour','holiday'].map(mode=>({date,mode,hours:state.hours[mode],rate:state.overrides[mode],aggregate:true})).concat(state.rows).map(row=>{
-    const grade=gradeOn(row.date,state.profile),rate=rateFor(row.date,grade,row.mode,row.rate,row.hours);
+    const grade=gradeOn(row.date,state.profile),rate=rateFor(row.date,grade,row.mode,row.rate,row.hours,state.projectGuardIncrease2027);
     return {...row,grade,...rate,gross:rate.shiftAmount??(rate.rate===null?null:round(row.hours*rate.rate))};
   }).filter(row=>row.hours>0);
 }
@@ -134,7 +137,8 @@ export function monthlyRaw(state){
   if(extra>0&&o.extra===null)warnings.push('Paga extra provisional: se ponderan los cursos de diciembre–mayo o junio–noviembre por días, a importes de la fecha de paga. Confirma el período con tu centro o ajusta el importe.');
   if(o.ss===null)warnings.push('Cotización estimada: prorrata provisional = dos mensualidades del fijo vigente / 12 (devengo anualizado). Los incrementos de guardias se imputan a su mes trabajado; otros devengos previos pueden cambiar sus topes.');
   if(p.unemploymentRate===1.55&&o.ss===null)warnings.push('Desempleo: aplicas el 1,55 % de trabajador por un supuesto específico, como discapacidad reconocida de al menos el 33 %. El contrato MIR temporal ordinario tiene el 1,60 % en 2026.');
-  if(year===2027)warnings.push('Proyección 2027: sueldo base estimado con el incremento estatal del 4,5 % sobre la tabla de 2026, pendiente del cierre del IPC y de la tabla SERMAS. Bases de cotización estimadas. IRPF según algoritmo 2026 con la minoración del RDL 38/2026. MEI, mínimos formativos y tabla de guardias tienen reglas publicadas.');
+  if(year===2027)warnings.push('Proyección 2027: sueldo base estimado con el incremento estatal del 4,5 % sobre la tabla de 2026, pendiente del cierre del IPC y de la tabla SERMAS. Bases de cotización estimadas. IRPF según algoritmo 2026 con la minoración del RDL 38/2026. MEI y mínimos formativos tienen reglas publicadas.');
+  if(rows.some(row=>row.projectionRule))warnings.push('Guardias 2027: estimación con un 4,5 % sobre la tabla de julio del BOCM, pendiente de la tabla definitiva del SERMAS. Puedes comparar sin esta actualización en el selector de guardias.');
   if(state.month>='2027-09')warnings.push('Desde septiembre de 2027 cambia la normativa de jornada. Estas horas mensuales no certifican descansos ni límites por guardia y no se recortan automáticamente.');
   return {fixed,rows,guards,extra,vacation,prorata,parts,contributions,ss,gross,warnings,errors};
 }
@@ -163,7 +167,7 @@ export function annualForecast(state){
         }
       }
     }
-    let guards=0;for(const row of rows){const rate=rateFor(row.date,gradeOn(row.date,p),row.mode);guards+=row.hours*(rate.rate??0);}guards=round(guards);
+    let guards=0;for(const row of rows){const rate=rateFor(row.date,gradeOn(row.date,p),row.mode,null,0,state.projectGuardIncrease2027);guards+=row.hours*(rate.rate??0);}guards=round(guards);
     // Importes anuales cobrados: repartir solo en meses con actividad evita
     // dejar parte del bruto fuera de las bases en años de alta o finalización.
     const other=active.includes(month)?(f.specialGross+f.otherGross)/Math.max(active.length,1):0;

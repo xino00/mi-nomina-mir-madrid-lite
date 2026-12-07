@@ -92,6 +92,8 @@
           <label>Pago de guardias<select id="delay"><option value="1">A mes vencido</option><option value="0">En el mismo mes</option><option value="2">Dos meses después</option></select></label>
         </div>
         <p class="worked">Cobras las guardias trabajadas en <strong id="worked-month"></strong>.</p>
+        <label class="checkbox"><input id="project-guard-increase-2027" type="checkbox" checked aria-describedby="guard-increase-hint"><span>Proyectar el 4,5 % general en guardias trabajadas en 2027</span></label>
+        <p id="guard-increase-hint" class="hint">Estimación pendiente de la tabla definitiva del SERMAS. Desmarca para usar los importes de 2027 publicados en julio sin esta actualización. No cambia las guardias de 2026 ni las tarifas manuales.</p>
         <div class="field-grid hours-grid">
           <label>Horas laborables<input id="hours-labour" type="number" min="0" max="744" step="0.01" inputmode="decimal"><span id="rate-labour" class="hint"></span></label>
           <label>Horas sábados, domingos y festivos<input id="hours-holiday" type="number" min="0" max="744" step="0.01" inputmode="decimal"><span id="rate-holiday" class="hint"></span></label>

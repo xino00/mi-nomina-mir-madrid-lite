@@ -10,9 +10,17 @@ for(let g=1;g<=5;g++)test(`R${g}: fijo oficial 2026, sin guardias`,()=>{
   assert.deepEqual(r.errors,[]);assert.equal(r.fixed.salary,1387.24);assert.equal(r.fixed.training,[138.31,249.29,388.01,526.74,665.46][g-1]);assert.equal(r.guards,0);assert.equal(r.net,Math.round((r.gross-r.ss-r.withheld)*100)/100);
 });
 test('Tablas completas, todos los cursos y vigencias',()=>{
-  const fixtures=[['2026-06-30',[12.5,15,17.49,19.99,19.99],[14.87,17.36,19.85,22.33,22.33]],['2026-07-01',[13.13,15.75,18.36,20.99,20.99],[15.61,18.23,20.84,23.45,23.45]],['2027-01-01',[13.78,16.54,19.28,22.04,22.04],[16.39,19.14,21.88,24.62,24.62]]];
-  for(const [date,labour,holiday]of fixtures)for(let g=1;g<=5;g++){
-    assert.equal(rateFor(date,g,'labour').rate,labour[g-1]);assert.equal(rateFor(date,g,'holiday').rate,holiday[g-1]);assert.equal(rateFor(date,g,'locatedLabour').rate,labour[g-1]/2);assert.equal(rateFor(date,g,'locatedHoliday').rate,holiday[g-1]/2);
+  const fixtures=[
+    ['2026-06-30',false,[12.5,15,17.49,19.99,19.99],[14.87,17.36,19.85,22.33,22.33]],
+    ['2026-07-01',false,[13.13,15.75,18.36,20.99,20.99],[15.61,18.23,20.84,23.45,23.45]],
+    ['2027-01-01',false,[13.78,16.54,19.28,22.04,22.04],[16.39,19.14,21.88,24.62,24.62]],
+    ['2027-01-01',true,[14.4,17.28,20.15,23.03,23.03],[17.13,20,22.86,25.73,25.73]],
+  ];
+  for(const [date,projected,labour,holiday]of fixtures)for(let g=1;g<=5;g++){
+    assert.equal(rateFor(date,g,'labour',null,0,projected).rate,labour[g-1]);
+    assert.equal(rateFor(date,g,'holiday',null,0,projected).rate,holiday[g-1]);
+    assert.equal(rateFor(date,g,'locatedLabour',null,0,projected).rate,labour[g-1]/2);
+    assert.equal(rateFor(date,g,'locatedHoliday',null,0,projected).rate,holiday[g-1]/2);
   }
 });
 test('Julio cobra junio antiguo; agosto cobra julio nuevo',()=>{
@@ -20,14 +28,16 @@ test('Julio cobra junio antiguo; agosto cobra julio nuevo',()=>{
   s.month='2026-08';assert.equal(calculate(s).guards,267.75);
 });
 test('Diciembre cobrado enero: tarifa, curso y MEI por fecha de devengo',()=>{
-  const s=scenario();s.month='2027-01';s.hours.labour=17;
+  const s=scenario();s.month='2027-01';s.hours.labour=17;s.overrides.tax=22.2;
   const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.guards,267.75);assert.equal(r.fixed.training,405.91);
   assert.equal(r.parts[0].parameters.meiRate,.17);assert.equal(r.parts[1].parameters.meiRate,.15);assert.equal(r.rows[0].grade,2);assert.equal(r.rows[0].rate,15.75);
+  s.projectGuardIncrease2027=false;assert.equal(calculate(s).net,r.net);
   s.month='2027-02';assert.equal(calculate(s).guards,281.18);
+  s.projectGuardIncrease2027=true;assert.equal(calculate(s).guards,293.76);
 });
-for(let g=1;g<=5;g++)test(`2027 R${g}: sustituye complemento y no incrementa guardias duplicadas`,()=>{
+for(let g=1;g<=5;g++)test(`2027 R${g}: sustituye complemento y proyecta el 4,5 % una sola vez`,()=>{
   const s=scenario(g);s.month='2027-01';s.delay=0;s.hours.labour=10;
-  const r=calculate(s);assert.equal(r.fixed.salary,1449.67);assert.equal(r.fixed.training,[260.94,405.91,550.87,695.84,840.81][g-1]);assert.equal(r.guards,[137.8,165.4,192.8,220.4,220.4][g-1]);
+  const r=calculate(s);assert.equal(r.fixed.salary,1449.67);assert.equal(r.fixed.training,[260.94,405.91,550.87,695.84,840.81][g-1]);assert.equal(r.guards,[144,172.8,201.5,230.3,230.3][g-1]);
 });
 test('Septiembre 2027 informa de jornada sin recortar horas',()=>{
   const s=scenario();s.month='2027-08';s.hours.labour=120;const a=calculate(s);
@@ -147,12 +157,14 @@ test('Guardia completa de Reyes de 2026, R2 presencial y localizada hasta el lí
 test('El acuerdo MIR se aplica por hora en cinco días especiales y conserva la vigencia del tramo',()=>{
   const dates=[
     ['2026-12-24',36.46],['2026-12-25',36.46],['2026-12-31',36.46],
-    ['2027-01-01',38.28],['2027-01-06',38.28],
+    ['2027-01-01',40],['2027-01-06',40],
   ];
   for(const [date,hourly] of dates){
     assert.equal(rateFor(date,2,'special',null,3.5).rate,hourly);
     assert.equal(rateFor(date,2,'locatedSpecial',null,3.5).rate,hourly/2);
   }
+  assert.equal(rateFor('2027-01-06',2,'special',null,24,false).rate,38.28);
+  assert.equal(rateFor('2027-01-06',2,'locatedSpecial',null,24,false).rate,19.14);
   assert.equal(rateFor('2027-01-05',2,'special',null,12).rate,null);
 });
 
@@ -193,4 +205,36 @@ test('La última nómina concilia con la previsión y los acumulados al céntimo
   assert.deepEqual(calculate(s).errors,[]);
   s.profile.forecast.grossOverride=27051.16;
   assert.equal(calculate(s).net,undefined);
+});
+
+test('Febrero R2: tabla publicada frente a proyección, manual prioritario y previsión anual',()=>{
+  const s=scenario();s.month='2027-02';s.hours.labour=17;s.overrides.tax=22.2;
+  const projected=calculate(s);
+  assert.deepEqual([projected.fixed.total,projected.guards,projected.net],[1855.58,293.76,1510.66]);
+  assert.equal(projected.rows[0].status,'provisional');
+  assert.equal(projected.rows[0].projectionRule,'guardUpdate2027');
+  s.projectGuardIncrease2027=false;
+  const published=calculate(s);
+  assert.deepEqual([published.fixed.total,published.guards,published.net],[1855.58,281.18,1501.69]);
+  assert.equal(published.rows[0].status,'publicada');
+  assert.ok(projected.annual.gross>published.annual.gross);
+  s.projectGuardIncrease2027=true;s.overrides.labour=17;
+  const manual=calculate(s);
+  assert.deepEqual([manual.guards,manual.net],[289,1507.27]);
+  assert.equal(manual.rows[0].status,'manual');
+  assert.equal(manual.rows[0].projectionRule,undefined);
+  s.hours.labour=0;s.rows=[{date:'2027-01-06',mode:'special',hours:24,rate:30}];
+  assert.deepEqual([calculate(s).guards,calculate(s).rows[0].status],[720,'manual']);
+});
+
+test('El selector nuevo conserva el contenido de un escenario v1 y persiste apagado',()=>{
+  const storage=storageMock(),old=scenario();
+  old.hours.labour=17;
+  delete old.projectGuardIncrease2027;
+  storage.setItem(STORAGE_KEY,JSON.stringify(old));
+  const loaded=loadState(storage);
+  assert.deepEqual(loaded,{state:{...old,projectGuardIncrease2027:true},error:false});
+  loaded.state.projectGuardIncrease2027=false;
+  assert.equal(saveState(loaded.state,storage),true);
+  assert.equal(loadState(storage).state.projectGuardIncrease2027,false);
 });

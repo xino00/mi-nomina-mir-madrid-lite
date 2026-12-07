@@ -16,7 +16,7 @@ $('grade-dates').innerHTML=Array.from({length:5},(_,i)=>`<label>Inicio de R${i+1
 $('forecast-fields').innerHTML=Object.entries(forecastLabels).map(([key,label])=>numericInput('forecast-'+key,label)).join('');
 $('forecast-overrides').innerHTML=numericInput('forecast-grossOverride','Bruto anual total previsto (€)',true)+numericInput('forecast-ssOverride','Cotizaciones anuales previstas (€)',true);
 $('overrides').innerHTML=Object.entries(overrideLabels).map(([key,label])=>numericInput('override-'+key,label,true,key==='tax'?100:1000000)).join('');
-$('sources').innerHTML=Object.entries(SOURCES).map(([key,s])=>`<div class="source"><div><a href="${s.url}" target="_blank" rel="noreferrer">${esc(s.title)}</a><p>${esc(s.location)}</p></div><div><span class="tag">Publicada</span><p>Efectos: ${esc(s.from)}</p></div></div>`).join('');
+$('sources').innerHTML=Object.entries(SOURCES).map(([key,s])=>`<div class="source"><div><a href="${s.url}" target="_blank" rel="noreferrer">${esc(s.title)}</a><p>${esc(s.location)}</p></div><div><span class="tag${s.status==='provisional'?' provisional':''}">${s.status==='provisional'?'Provisional':'Publicada'}</span><p>Efectos: ${esc(s.from)}</p></div></div>`).join('');
 const documentLabels={gross:'Total devengado (€)',ss:'Cuotas del trabajador a la Seguridad Social (€)',
   withheld:'IRPF retenido (€)',otherDeductions:'Demás descuentos (€)',declaredNet:'Líquido que figura en el recibo (€), opcional'};
 $('document-fields').innerHTML=Object.entries(documentLabels).map(([key,label])=>
@@ -35,6 +35,7 @@ for(let i=0;i<5;i++)bind('grade-'+i,()=>state.profile.gradeDates[i],v=>state.pro
 bind('end-date',()=>state.profile.endDate,v=>state.profile.endDate=v,'string');
 bind('month',()=>state.month,v=>{state.month=v;},'string');
 bind('delay',()=>state.delay,v=>state.delay=v);
+bind('project-guard-increase-2027',()=>state.projectGuardIncrease2027,v=>state.projectGuardIncrease2027=v,'checkbox');
 bind('situation',()=>state.profile.situation,v=>state.profile.situation=v,'string');
 bind('unemployment',()=>state.profile.unemploymentRate,v=>state.profile.unemploymentRate=v);
 bind('supported',()=>state.profile.supported,v=>state.profile.supported=v,'checkbox');
@@ -140,6 +141,7 @@ function appliedReferences(result){
   for(const row of result.rows){
     if(row.source)refs.add(row.source);
     if(row.specialRule)refs.add(row.specialRule);
+    if(row.projectionRule){refs.add(row.projectionRule);refs.add('salary2027');}
   }
   if(o.ss===null){
     refs.add('ss');refs.add('mirContract');
@@ -222,7 +224,8 @@ function guardDetail(result){
     const basis=r.shiftAmount!==undefined?'Guardia completa de 24 h':`${number(r.hours)} h × ${number(r.rate)} €/h`;
     const source=r.source?sourceLink(r.source, 'Tabla vigente desde '+r.from):'Tarifa manual';
     const rule=r.specialRule?' · '+sourceLink(r.specialRule,'Regla de días especiales'):'';
-    return `<li>${esc(r.date)} · R${r.grade} · ${esc(MODES[r.mode])}: ${basis} = ${money(r.gross)}. ${esc(r.status)}. ${source}${rule}.</li>`;
+    const projection=r.projectionRule?' · '+sourceLink(r.projectionRule,'Proyección +4,5 %'):'';
+    return `<li>${esc(r.date)} · R${r.grade} · ${esc(MODES[r.mode])}: ${basis} = ${money(r.gross)}. ${esc(r.status)}. ${source}${rule}${projection}.</li>`;
   });
   return `<h3>Guardias por fecha</h3><ul>${items.join('')}</ul>`;
 }
@@ -266,11 +269,11 @@ function refresh(persist=true){
   const date=/^202[67]-(0[1-9]|1[0-2])$/.test(state.month)?addMonth(state.month,-state.delay)+'-01':null;
   $('worked-month').textContent=date?monthLabel(date.slice(0,7)):'—';
   for(const mode of ['labour','holiday']){
-    const r=date?rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode]):null;
+    const r=date?rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode],0,state.projectGuardIncrease2027):null;
     $('rate-'+mode).textContent=r?.rate!==null&&r?.rate!==undefined?`${number(r.rate)} €/h, R${gradeOn(date,state.profile)}, ${r.status}`:'Tarifa pendiente';
   }
   state.rows.forEach((row,i)=>{
-    const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate,row.hours);
+    const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate,row.hours,state.projectGuardIncrease2027);
     status('row-status-'+i,row.rate!==null);
     $('row-result-'+i).textContent=r.rate===null?r.reason:r.shiftAmount!==undefined?`${money(r.shiftAmount)} por guardia completa de 24 h, R${gradeOn(row.date,state.profile)}`:`${number(r.rate)} €/h × ${number(row.hours)} h, R${gradeOn(row.date,state.profile)}, ${r.status}`;
   });
