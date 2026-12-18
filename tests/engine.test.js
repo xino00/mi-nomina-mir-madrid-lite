@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultState,loadState,saveState,clearState,STORAGE_KEY} from '../src/state.js';
-import {calculate,monthlyRaw,annualForecast,rateFor,extraFor,prorataFor,validDate,gradeOn} from '../src/engine.js';
+import {calculate,monthlyRaw,annualForecast,rateFor,extraFor,prorataFor,validDate,gradeOn,specialDaysIn} from '../src/engine.js';
 import {round} from '../src/money.js';
 import {estimateTax} from '../src/tax.js';
 function scenario(grade=2){const s=defaultState();s.configured=true;s.profile.gradeDates=Array.from({length:5},(_,i)=>`${2027-grade+i}-06-01`);s.profile.forecast.labour=612;s.profile.forecast.holiday=288;return s;}
@@ -237,4 +237,70 @@ test('El selector nuevo conserva el contenido de un escenario v1 y persiste apag
   loaded.state.projectGuardIncrease2027=false;
   assert.equal(saveState(loaded.state,storage),true);
   assert.equal(loadState(storage).state.projectGuardIncrease2027,false);
+});
+
+test('Días especiales: solo en diciembre y enero, y dentro de la residencia',()=>{
+  const p=scenario().profile;
+  assert.deepEqual(specialDaysIn('2026-12',p),['2026-12-24','2026-12-25','2026-12-31']);
+  assert.deepEqual(specialDaysIn('2027-01',p),['2027-01-01','2027-01-06']);
+  for(let m=2;m<=11;m++)assert.deepEqual(specialDaysIn(`2026-${String(m).padStart(2,'0')}`,p),[]);
+  p.endDate='2026-12-28';assert.deepEqual(specialDaysIn('2026-12',p),['2026-12-24','2026-12-25']);
+  p.endDate='';p.gradeDates=['2027-01-05','','','',''];assert.deepEqual(specialDaysIn('2027-01',p),['2027-01-06']);
+});
+
+test('Navidad 2026 cobrada en enero: guardias de 24 h al doble de la festiva y subtotal propio',()=>{
+  const s=scenario();s.month='2027-01';s.hours.holiday=10;
+  s.specialDays['12-24']='special';s.specialDays['12-25']='locatedSpecial';
+  const r=calculate(s);assert.deepEqual(r.errors,[]);
+  // R2 de diciembre de 2026: 24 h × 2 × 18,23 = 875,04 €; la localizada, la mitad.
+  assert.deepEqual(r.rows.filter(row=>row.specialDay).map(row=>[row.date,row.mode,row.hours,row.rate,row.gross]),
+    [['2026-12-24','special',24,36.46,875.04],['2026-12-25','locatedSpecial',24,18.23,437.52]]);
+  assert.deepEqual([r.ordinaryGuards,r.specialGuards,r.guards],[182.3,1312.56,1494.86]);
+  assert.ok(r.rows.filter(row=>row.specialDay).every(row=>row.specialRule==='specialGuards'));
+  // Cobro en el mismo mes: se trabaja enero y las guardias de diciembre no cuentan.
+  s.delay=0;const jan=calculate(s);assert.deepEqual(jan.errors,[]);assert.equal(jan.specialGuards,0);
+});
+
+test('Fuera de diciembre y enero las guardias especiales no cuentan',()=>{
+  const s=scenario();s.month='2026-11';s.specialDays['12-24']='special';
+  const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,0);assert.equal(r.guards,0);
+  s.month='2027-01';assert.equal(calculate(s).specialGuards,875.04);
+  s.profile.endDate='2026-12-20';const ended=calculate(s);assert.deepEqual(ended.errors,[]);assert.equal(ended.specialGuards,0);
+  s.specialDays['12-25']='12h';assert.match(calculate(s).errors.join(' '),/Revisa la guardia del 25 de diciembre/);
+});
+
+test('Enero: guardia completa de Reyes 2026 y proyección 2027',()=>{
+  const s=scenario();s.profile.gradeDates=['2024-09-01','2025-09-01','','',''];s.month='2026-02';s.overrides.tax=15;
+  s.specialDays['01-06']='special';const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.deepEqual([r.specialGuards,r.rows[0].shiftAmount],[833.28,833.28]);
+  s.specialDays['01-06']='locatedSpecial';assert.equal(calculate(s).specialGuards,416.64);
+  const t=scenario();t.month='2027-02';t.specialDays['01-01']='special';
+  const projected=calculate(t);assert.equal(projected.specialGuards,960);assert.equal(projected.rows[0].projectionRule,'guardUpdate2027');
+  t.projectGuardIncrease2027=false;assert.equal(calculate(t).specialGuards,918.72);
+});
+
+test('Tarifa especial del centro: sustituye la derivada y es necesaria en diciembre de 2025',()=>{
+  const s=scenario();s.month='2027-01';s.specialDays['12-25']='locatedSpecial';s.specialDays['12-31']='special';
+  s.overrides.special=40;s.overrides.locatedSpecial=20;const manual=calculate(s);
+  assert.equal(manual.specialGuards,1440);assert.ok(manual.rows.every(row=>row.status==='manual'));
+  s.overrides.special=null;s.overrides.locatedSpecial=null;assert.equal(calculate(s).specialGuards,1312.56);
+  const old=scenario();old.month='2026-01';old.specialDays['12-24']='special';
+  assert.match(calculate(old).errors.join(' '),/fuera de las tablas/);
+  old.overrides.special=30;old.overrides.ss=150;const r=calculate(old);
+  assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,720);
+});
+
+test('Un tramo especial antiguo se sigue calculando y avisa de no duplicar',()=>{
+  const s=scenario();s.month='2027-01';s.rows=[{date:'2026-12-24',mode:'special',hours:4,rate:null}];
+  const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.equal(r.specialGuards,145.84);assert.ok(r.warnings.some(w=>w.includes('versión anterior')));
+});
+
+test('Un escenario v1 anterior recibe los días especiales vacíos y conserva sus datos',()=>{
+  const storage=storageMock(),old=scenario(),d=defaultState();old.hours.labour=17;
+  delete old.specialDays;delete old.overrides.special;delete old.overrides.locatedSpecial;
+  storage.setItem(STORAGE_KEY,JSON.stringify(old));
+  const loaded=loadState(storage);assert.equal(loaded.error,false);
+  assert.deepEqual(loaded.state,{...old,specialDays:d.specialDays,overrides:{...old.overrides,special:null,locatedSpecial:null}});
+  assert.deepEqual(calculate(loaded.state).errors,[]);
 });

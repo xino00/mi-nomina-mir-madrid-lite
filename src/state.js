@@ -1,3 +1,4 @@
+import {SPECIAL_DAYS,SPECIAL_MODES} from './rules.js';
 export const STORAGE_KEY = 'mi-nomina-mir-madrid-lite.v1';
 export function defaultState() {
   return {
@@ -7,7 +8,10 @@ export function defaultState() {
       accumulated:{enabled:false,year:2026,gross:0,withheld:0}},
     month:'2026-11', delay:1, projectGuardIncrease2027:true,
     hours:{labour:0,holiday:0}, rows:[],
-    overrides:{tax:null,ss:null,salary:null,training:null,extra:null,prorata:null,labour:null,holiday:null},
+    // Modalidad de la guardia de 24 h de cada día especial ('' si no hay). Solo cuentan
+    // los días del mes trabajado dentro de la residencia.
+    specialDays:Object.fromEntries(Object.keys(SPECIAL_DAYS).map(day=>[day,''])),
+    overrides:{tax:null,ss:null,salary:null,training:null,extra:null,prorata:null,labour:null,holiday:null,special:null,locatedSpecial:null},
     vacation:{enabled:false,average:0,fraction:1}, otherGross:0,otherDeductions:0,
   };
 }
@@ -20,8 +24,10 @@ export function loadState(storage) {
     const raw=storage.getItem(STORAGE_KEY);
     if(!raw)return {state:defaultState(),error:false};
     const s=JSON.parse(raw), d=defaultState();
-    // Conserva los escenarios v1 previos y solo añade el nuevo selector.
+    // Conserva los escenarios v1 previos y solo añade los campos nuevos.
     if(s?.version===1&&!Object.hasOwn(s,'projectGuardIncrease2027'))s.projectGuardIncrease2027=d.projectGuardIncrease2027;
+    if(s?.version===1&&!Object.hasOwn(s,'specialDays'))s.specialDays=d.specialDays;
+    if(s?.version===1&&s.overrides&&typeof s.overrides==='object')for(const mode of SPECIAL_MODES)if(!Object.hasOwn(s.overrides,mode))s.overrides[mode]=null;
     if(!validShape(s,d))throw Error();
     return {state:s,error:false};
   } catch {return {state:defaultState(),error:true};}

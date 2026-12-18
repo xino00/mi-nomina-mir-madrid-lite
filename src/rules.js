@@ -33,6 +33,13 @@ export const GUARD_TABLES = [
   {from:'2026-07-01',status:'publicada',source:'guards',labour:[13.13,15.75,18.36,20.99,20.99],holiday:[15.61,18.23,20.84,23.45,23.45]},
   {from:'2027-01-01',status:'publicada',source:'guards',labour:[13.78,16.54,19.28,22.04,22.04],holiday:[16.39,19.14,21.88,24.62,24.62]},
 ];
+// Días con doble valor por hora del acuerdo MIR. Solo diciembre y enero los tienen.
+export const SPECIAL_DAYS = {'12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja','01-01':'Año Nuevo','01-06':'Reyes'};
+export const SPECIAL_MODES = ['special','locatedSpecial'];
+// Una guardia de día especial es siempre completa: 24 h, presencial o localizada.
+export const SPECIAL_GUARD_HOURS = 24;
+// Los tramos con fecha ya no ofrecen las modalidades especiales: tienen bloque propio.
+export const ROW_MODES = ['labour','holiday','locatedLabour','locatedHoliday'];
 export const MODES = {
   labour:'Presencial · laborable', holiday:'Presencial · sábado, domingo o festivo',
   locatedLabour:'Localizada · laborable', locatedHoliday:'Localizada · sábado, domingo o festivo',
