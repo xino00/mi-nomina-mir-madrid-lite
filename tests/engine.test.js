@@ -248,46 +248,46 @@ test('Días especiales: solo en diciembre y enero, y dentro de la residencia',()
   p.endDate='';p.gradeDates=['2027-01-05','','','',''];assert.deepEqual(specialDaysIn('2027-01',p),['2027-01-06']);
 });
 
-test('Bloque de Navidad 2026 cobrado en enero: doble de la festiva y subtotal propio',()=>{
+test('Navidad 2026 cobrada en enero: guardias de 24 h al doble de la festiva y subtotal propio',()=>{
   const s=scenario();s.month='2027-01';s.hours.holiday=10;
-  s.specialDays['12-24'].special=9;s.specialDays['12-25'].locatedSpecial=8;
+  s.specialDays['12-24']='special';s.specialDays['12-25']='locatedSpecial';
   const r=calculate(s);assert.deepEqual(r.errors,[]);
-  // R2 de diciembre de 2026: 2 × 18,23 = 36,46 €/h presencial; la localizada, la mitad.
-  assert.deepEqual(r.rows.filter(row=>row.specialDay).map(row=>[row.date,row.mode,row.rate,row.gross]),
-    [['2026-12-24','special',36.46,328.14],['2026-12-25','locatedSpecial',18.23,145.84]]);
-  assert.deepEqual([r.ordinaryGuards,r.specialGuards,r.guards],[182.3,473.98,656.28]);
+  // R2 de diciembre de 2026: 24 h × 2 × 18,23 = 875,04 €; la localizada, la mitad.
+  assert.deepEqual(r.rows.filter(row=>row.specialDay).map(row=>[row.date,row.mode,row.hours,row.rate,row.gross]),
+    [['2026-12-24','special',24,36.46,875.04],['2026-12-25','locatedSpecial',24,18.23,437.52]]);
+  assert.deepEqual([r.ordinaryGuards,r.specialGuards,r.guards],[182.3,1312.56,1494.86]);
   assert.ok(r.rows.filter(row=>row.specialDay).every(row=>row.specialRule==='specialGuards'));
-  // Cobro en el mismo mes: se trabaja enero y las horas de diciembre no cuentan.
+  // Cobro en el mismo mes: se trabaja enero y las guardias de diciembre no cuentan.
   s.delay=0;const jan=calculate(s);assert.deepEqual(jan.errors,[]);assert.equal(jan.specialGuards,0);
 });
 
-test('Fuera de diciembre y enero los días especiales ni cuentan ni bloquean',()=>{
-  const s=scenario();s.month='2026-11';s.specialDays['12-24'].special=30;
+test('Fuera de diciembre y enero las guardias especiales no cuentan',()=>{
+  const s=scenario();s.month='2026-11';s.specialDays['12-24']='special';
   const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,0);assert.equal(r.guards,0);
-  s.month='2027-01';assert.match(calculate(s).errors.join(' '),/horas presenciales del 24 de diciembre/);
-  s.specialDays['12-24']={special:16,locatedSpecial:9};assert.match(calculate(s).errors.join(' '),/24 de diciembre no puede sumar más de 24 horas/);
-  s.specialDays['12-24']={special:16,locatedSpecial:8};assert.deepEqual(calculate(s).errors,[]);
+  s.month='2027-01';assert.equal(calculate(s).specialGuards,875.04);
   s.profile.endDate='2026-12-20';const ended=calculate(s);assert.deepEqual(ended.errors,[]);assert.equal(ended.specialGuards,0);
+  s.specialDays['12-25']='12h';assert.match(calculate(s).errors.join(' '),/Revisa la guardia del 25 de diciembre/);
 });
 
-test('Bloque de enero: guardia completa de Reyes 2026 y proyección 2027',()=>{
+test('Enero: guardia completa de Reyes 2026 y proyección 2027',()=>{
   const s=scenario();s.profile.gradeDates=['2024-09-01','2025-09-01','','',''];s.month='2026-02';s.overrides.tax=15;
-  s.specialDays['01-06'].special=24;assert.deepEqual(calculate(s).errors,[]);assert.equal(calculate(s).specialGuards,833.28);
-  s.specialDays['01-06']={special:0,locatedSpecial:24};assert.equal(calculate(s).specialGuards,416.64);
-  const t=scenario();t.month='2027-02';t.specialDays['01-01'].special=10;
-  const projected=calculate(t);assert.equal(projected.specialGuards,400);assert.equal(projected.rows[0].projectionRule,'guardUpdate2027');
-  t.projectGuardIncrease2027=false;assert.equal(calculate(t).specialGuards,382.8);
+  s.specialDays['01-06']='special';const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.deepEqual([r.specialGuards,r.rows[0].shiftAmount],[833.28,833.28]);
+  s.specialDays['01-06']='locatedSpecial';assert.equal(calculate(s).specialGuards,416.64);
+  const t=scenario();t.month='2027-02';t.specialDays['01-01']='special';
+  const projected=calculate(t);assert.equal(projected.specialGuards,960);assert.equal(projected.rows[0].projectionRule,'guardUpdate2027');
+  t.projectGuardIncrease2027=false;assert.equal(calculate(t).specialGuards,918.72);
 });
 
 test('Tarifa especial del centro: sustituye la derivada y es necesaria en diciembre de 2025',()=>{
-  const s=scenario();s.month='2027-01';s.specialDays['12-31']={special:7,locatedSpecial:5};
+  const s=scenario();s.month='2027-01';s.specialDays['12-25']='locatedSpecial';s.specialDays['12-31']='special';
   s.overrides.special=40;s.overrides.locatedSpecial=20;const manual=calculate(s);
-  assert.equal(manual.specialGuards,380);assert.ok(manual.rows.every(row=>row.status==='manual'));
-  s.overrides.special=null;s.overrides.locatedSpecial=null;assert.equal(calculate(s).specialGuards,round(7*36.46+5*18.23));
-  const old=scenario();old.month='2026-01';old.specialDays['12-24'].special=5;
+  assert.equal(manual.specialGuards,1440);assert.ok(manual.rows.every(row=>row.status==='manual'));
+  s.overrides.special=null;s.overrides.locatedSpecial=null;assert.equal(calculate(s).specialGuards,1312.56);
+  const old=scenario();old.month='2026-01';old.specialDays['12-24']='special';
   assert.match(calculate(old).errors.join(' '),/fuera de las tablas/);
   old.overrides.special=30;old.overrides.ss=150;const r=calculate(old);
-  assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,150);
+  assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,720);
 });
 
 test('Un tramo especial antiguo se sigue calculando y avisa de no duplicar',()=>{

@@ -8,8 +8,9 @@ export function defaultState() {
       accumulated:{enabled:false,year:2026,gross:0,withheld:0}},
     month:'2026-11', delay:1, projectGuardIncrease2027:true,
     hours:{labour:0,holiday:0}, rows:[],
-    // Horas por día especial; solo cuentan los días del mes trabajado dentro de la residencia.
-    specialDays:Object.fromEntries(Object.keys(SPECIAL_DAYS).map(day=>[day,{special:0,locatedSpecial:0}])),
+    // Modalidad de la guardia de 24 h de cada día especial ('' si no hay). Solo cuentan
+    // los días del mes trabajado dentro de la residencia.
+    specialDays:Object.fromEntries(Object.keys(SPECIAL_DAYS).map(day=>[day,''])),
     overrides:{tax:null,ss:null,salary:null,training:null,extra:null,prorata:null,labour:null,holiday:null,special:null,locatedSpecial:null},
     vacation:{enabled:false,average:0,fraction:1}, otherGross:0,otherDeductions:0,
   };

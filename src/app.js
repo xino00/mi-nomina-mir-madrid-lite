@@ -1,7 +1,7 @@
 import {reconcileReceipt} from './receipt.js';
 import {calculate,validate,addMonth,gradeOn,rateFor,monthDays,fixedAt,specialDaysIn,specialDayLabel,round} from './engine.js';
 import {defaultState,loadState,saveState,clearState} from './state.js';
-import {SOURCES,MODES,ROW_MODES,SPECIAL_DAYS,SPECIAL_MODES} from './rules.js';
+import {SOURCES,MODES,ROW_MODES,SPECIAL_DAYS,SPECIAL_MODES,SPECIAL_GUARD_HOURS} from './rules.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always'}).format(n);
@@ -17,10 +17,12 @@ $('forecast-fields').innerHTML=Object.entries(forecastLabels).map(([key,label])=
 $('forecast-overrides').innerHTML=numericInput('forecast-grossOverride','Bruto anual total previsto (€)',true)+numericInput('forecast-ssOverride','Cotizaciones anuales previstas (€)',true);
 $('overrides').innerHTML=Object.entries(overrideLabels).map(([key,label])=>numericInput('override-'+key,label,true,key==='tax'?100:1000000)).join('');
 const specialModeLabels={special:'Presencial',locatedSpecial:'Localizada'};
+const specialChoices={'':'Sin guardia',...specialModeLabels};
 // Los cinco días se crean una vez; refresh() solo muestra los del mes trabajado.
 $('special-rows').innerHTML=Object.entries(SPECIAL_DAYS).map(([day,name])=>`<div id="day-${day}" class="dia-especial" hidden>
-  <p class="dia-fecha"><strong>${esc(name)}</strong><span id="day-${day}-date">${esc(specialDayLabel(day))}</span></p>
-  ${SPECIAL_MODES.map(mode=>`<label for="special-${day}-${mode}">${specialModeLabels[mode]} (h)<span class="vh">, ${esc(specialDayLabel(day))}</span><input id="special-${day}-${mode}" data-day="${day}" data-mode="${mode}" type="number" min="0" max="24" step="0.01" inputmode="decimal"></label>`).join('')}
+  <p id="day-${day}-name" class="dia-fecha"><strong>${esc(name)}</strong><span id="day-${day}-date">${esc(specialDayLabel(day))}</span></p>
+  <div class="opciones" role="radiogroup" aria-labelledby="day-${day}-name">${Object.entries(specialChoices).map(([mode,label])=>
+    `<label class="opcion"><input type="radio" name="special-${day}" value="${mode}" data-day="${day}">${label}</label>`).join('')}</div>
   <p id="day-${day}-result" class="row-result"></p>
 </div>`).join('');
 $('special-overrides').innerHTML=SPECIAL_MODES.map(mode=>numericInput('override-'+mode,`${specialModeLabels[mode]} (€/h)`,true)).join('');
@@ -51,10 +53,9 @@ for(const key of ['labour','holiday'])bind('hours-'+key,()=>state.hours[key],v=>
 for(const key of Object.keys(forecastLabels))bind('forecast-'+key,()=>state.profile.forecast[key],v=>state.profile.forecast[key]=v);
 for(const key of ['grossOverride','ssOverride'])bind('forecast-'+key,()=>state.profile.forecast[key],v=>state.profile.forecast[key]=v,'nullable');
 for(const key of [...Object.keys(overrideLabels),...SPECIAL_MODES])bind('override-'+key,()=>state.overrides[key],v=>state.overrides[key]=v,'nullable');
-// Una casilla vacía vale cero: un día oculto nunca puede quedar con un valor no numérico.
-$('special-rows').addEventListener('input',event=>{
+$('special-rows').addEventListener('change',event=>{
   const e=event.target;if(!e.dataset.day)return;
-  state.specialDays[e.dataset.day][e.dataset.mode]=e.value===''?0:Number(e.value);refresh();
+  state.specialDays[e.dataset.day]=e.value;refresh();
 });
 bind('accumulated-enabled',()=>state.profile.accumulated.enabled,v=>state.profile.accumulated.enabled=v,'checkbox');
 bind('accumulated-year',()=>state.profile.accumulated.year,v=>state.profile.accumulated.year=v);
@@ -67,7 +68,7 @@ bind('other-gross',()=>state.otherGross,v=>state.otherGross=v);
 bind('other-deductions',()=>state.otherDeductions,v=>state.otherDeductions=v);
 function fill(){
   for(const [id,b]of bindings){if(b.kind==='checkbox')$(id).checked=b.get();else $(id).value=b.get()??'';}
-  for(const [day,hours]of Object.entries(state.specialDays))for(const mode of SPECIAL_MODES)$(`special-${day}-${mode}`).value=hours[mode];
+  for(const [day,mode]of Object.entries(state.specialDays))for(const input of document.getElementsByName('special-'+day))input.checked=input.value===mode;
   $('special-rates').open=SPECIAL_MODES.some(mode=>state.overrides[mode]!==null);
   const grade=gradeOn(state.month+'-01',state.profile)||1;
   $('anchor-grade').value=grade;$('anchor-date').value=state.profile.gradeDates[grade-1];
@@ -283,18 +284,22 @@ function renderSpecialDays(worked){
   // Sin tabla aplicable (diciembre de 2025) la tarifa del centro es obligatoria: se muestra abierta.
   if(dates.some(date=>SPECIAL_MODES.some(mode=>rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode]).rate===null)))$('special-rates').open=true;
 }
+// Importe de la guardia de 24 h elegida o, sin elegir, de las dos modalidades.
 function specialDayResult(date,day){
-  const grade=gradeOn(date,state.profile),hours=state.specialDays[day];
-  const rates=SPECIAL_MODES.map(mode=>({mode,hours:hours[mode],...rateFor(date,grade,mode,state.overrides[mode],hours[mode],state.projectGuardIncrease2027)}));
-  const parts=rates.map(r=>{
+  const grade=gradeOn(date,state.profile),chosen=state.specialDays[day];
+  const rates=SPECIAL_MODES.map(mode=>({mode,...rateFor(date,grade,mode,state.overrides[mode],SPECIAL_GUARD_HOURS,state.projectGuardIncrease2027)}));
+  const amount=r=>r.shiftAmount??round(SPECIAL_GUARD_HOURS*r.rate);
+  const describe=r=>{
     const label=specialModeLabels[r.mode]+(state.overrides[r.mode]!==null?' (centro)':'');
     if(r.rate===null)return `${label} sin tarifa`;
-    if(r.shiftAmount!==undefined)return `${label} guardia completa de 24 h = ${money(r.shiftAmount)}`;
-    return r.hours>0?`${label} ${number(r.hours)} h × ${number(r.rate)} €/h = ${money(round(r.hours*r.rate))}`:`${label} ${number(r.rate)} €/h`;
-  });
-  // El aviso de tarifa solo importa si faltan todas o si la que falta tiene horas.
-  const missing=rates.find(r=>r.rate===null&&(r.hours>0||rates.every(x=>x.rate===null))),automatic=rates.find(r=>r.status!=='manual');
-  return `${parts.join(' · ')}. ${missing?missing.reason:`R${grade}${automatic?', '+automatic.status:''}.`}`;
+    if(!chosen)return `${label} ${money(amount(r))}`;
+    return r.shiftAmount!==undefined?`${label}: guardia completa de 24 h = ${money(r.shiftAmount)}`:
+      `${label}: ${SPECIAL_GUARD_HOURS} h × ${number(r.rate)} €/h = ${money(amount(r))}`;
+  };
+  const shown=chosen?rates.filter(r=>r.mode===chosen):rates;
+  // El aviso de tarifa solo importa si falta la elegida o, sin elegir, si faltan todas.
+  const missing=shown.every(r=>r.rate===null)&&shown[0].reason,automatic=shown.find(r=>r.status!=='manual');
+  return `${shown.map(describe).join(' · ')}${chosen||missing?'':' por guardia de 24 h'}. ${missing||`R${grade}${automatic?', '+automatic.status:''}.`}`;
 }
 function specialOrigin(rows){
   if(rows.some(r=>r.status==='manual'))return 'Incluye tarifa del centro';
