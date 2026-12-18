@@ -16,7 +16,7 @@ El modo automático ofrece una estimación. Los supuestos y parámetros provisio
 - Formación 2027: 18/28/38/48/58 % del sueldo, sustituyendo el complemento anterior. Sueldo base 2027 estimado en 1.449,67 € con el incremento del 4,5 %, pendiente de tabla SERMAS.
 - Cotización por mes devengado, con bases CC y CP distintas, prorrata, topes, MEI y solidaridad. Desempleo MIR ordinario del 1,60 % en 2026, ajustable.
 - Extra semestral y prorrata estimadas con criterio explícito; admite importes manuales.
-- Especiales del 1 y 6 de enero y 24, 25 y 31 de diciembre por tabla o regla horaria. Se admite la tarifa del centro. Vacaciones: media introducida por el usuario y fracción expresa del mes, sin divisor oculto.
+- Especiales del 24, 25 y 31 de diciembre y del 1 y 6 de enero en un bloque propio, que solo aparece cuando el mes trabajado es diciembre o enero. Horas presenciales y localizadas por día, hasta 24 h, por tabla o regla horaria. Se admite la tarifa del centro. Vacaciones: media introducida por el usuario y fracción expresa del mes, sin divisor oculto.
 - IRPF: subconjunto del algoritmo AEAT de 2026; 2027 incorpora la minoración de cuota del RDL 38/2026 y mantiene el resto del algoritmo como referencia provisional. Casos sintéticos contrastados con el servicio de pruebas de la AEAT en los dos períodos de 2026.
 
 Consulta [fuentes, cifras y criterios](docs/FUENTES.md) y [verificación y límites](docs/VERIFICACION.md).

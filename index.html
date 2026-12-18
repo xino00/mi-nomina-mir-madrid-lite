@@ -100,9 +100,20 @@
         </div>
         <p class="hint">Solo presencia física; admite decimales. Si cambia tu curso durante el mes, usa tramos con fecha y deja estas dos casillas a cero.</p>
 
+        <fieldset id="special-days" class="especiales" hidden>
+          <legend id="special-title">Días especiales</legend>
+          <p class="hint">Doble de la hora festiva; la localizada, la mitad. Anota aquí las horas de cada día y no las sumes a «sábados, domingos y festivos». Si la guardia cruza la medianoche, reparte las horas entre los dos días.</p>
+          <div id="special-rows"></div>
+          <details id="special-rates" class="mas-info">
+            <summary>Tarifa especial de tu centro</summary>
+            <p>Sustituye la tarifa derivada en todos los días especiales de este mes. Es obligatoria si no hay tabla para la fecha.</p>
+            <div id="special-overrides" class="field-grid"></div>
+          </details>
+        </fieldset>
+
         <details id="modalities" class="subdetails">
-          <summary>Localizadas, especiales y tramos con fecha</summary>
-          <p>Los tramos se suman a las horas anteriores. Para especiales del 1 o 6 de enero y del 24, 25 o 31 de diciembre, indica las horas de ese día. Para otras fechas introduce la tarifa final en €/h de tu centro.</p>
+          <summary>Localizadas y tramos con fecha</summary>
+          <p>Los tramos se suman a las horas anteriores. Las guardias del 24, 25 y 31 de diciembre y del 1 y 6 de enero tienen su propio bloque, que aparece cuando el mes trabajado es diciembre o enero. Para otras tarifas introduce la final en €/h de tu centro.</p>
           <div id="rows"></div>
           <button id="add-row" type="button" class="secondary">Añadir tramo</button>
         </details>

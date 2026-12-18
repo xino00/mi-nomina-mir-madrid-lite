@@ -1,4 +1,4 @@
-import {SALARY_2026,SALARY_2027,TRAINING_2026,TRAINING_2027,GENERAL_INCREASE_2027,GUARD_TABLES,SPECIAL_SHIFT_JAN_2026,MODES} from './rules.js';
+import {SALARY_2026,SALARY_2027,TRAINING_2026,TRAINING_2027,GENERAL_INCREASE_2027,GUARD_TABLES,SPECIAL_SHIFT_JAN_2026,SPECIAL_DAYS,SPECIAL_MODES,MODES} from './rules.js';
 import {contributionFor,contributionIncrement} from './contributions.js';
 import {estimateTax} from './tax.js';
 import {validShape} from './state.js';
@@ -8,6 +8,13 @@ export const monthDays=month=>new Date(Date.UTC(Number(month.slice(0,4)),Number(
 export const addMonth=(month,n)=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1)).toISOString().slice(0,7);
 export function validDate(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&!isNaN(Date.parse(date))&&new Date(date+'T12:00:00Z').toISOString().slice(0,10)===date;}
 export function gradeOn(date,profile){if(profile.endDate&&date>profile.endDate)return 0;let grade=0;profile.gradeDates.forEach((from,i)=>{if(from&&from<=date)grade=i+1;});return grade;}
+// Días especiales que admite un mes trabajado: 24, 25 y 31 de diciembre o 1 y 6
+// de enero, y solo dentro de la residencia. En otros meses no hay ninguno.
+export function specialDaysIn(month,profile){
+  return Object.keys(SPECIAL_DAYS).filter(day=>day.slice(0,2)===month.slice(5,7))
+    .map(day=>`${month.slice(0,4)}-${day}`).filter(date=>gradeOn(date,profile)>0);
+}
+export const specialDayLabel=date=>`${Number(date.slice(-2))} de ${date.slice(-5,-3)==='12'?'diciembre':'enero'}`;
 export function fixedAt(date,grade,overrides={}){
   if(!grade)return {salary:0,training:0,total:0};
   const salary=overrides.salary??(date>='2027-01-01'?SALARY_2027:SALARY_2026);
@@ -51,7 +58,7 @@ export function rateFor(date,grade,mode,manual=null,hours=0,projectGuardIncrease
   const hourly=kind=>projected?round(table[kind][grade-1]*(1+GENERAL_INCREASE_2027)):table[kind][grade-1];
   const projection=projected?{projectionRule:'guardUpdate2027'}:{};
   if(mode==='special'||mode==='locatedSpecial'){
-    if(!['01-01','01-06','12-24','12-25','12-31'].includes(date.slice(5))){
+    if(!Object.hasOwn(SPECIAL_DAYS,date.slice(5))){
       return {rate:null,status:'manual',reason:'Para esta fecha no consta tarifa MIR especial automática. Revisa el día o introduce una tarifa contrastada.'};
     }
     if(hours===24&&['2026-01-01','2026-01-06'].includes(date)){
@@ -75,6 +82,14 @@ export function validate(state){
   for(const date of dates){if(!date){gap=true;continue;}if(gap||date<=previous)errors.push('Los cursos deben tener fechas consecutivas y crecientes, sin huecos.');previous=date;}
   if(![0,1,2].includes(state.delay))errors.push('El retraso de pago debe ser 0, 1 o 2 meses.');
   const check=(value,label,max=1000000)=>{if(typeof value!=='number'||!Number.isFinite(value)||value<0||value>max)errors.push(`Revisa ${label}: debe ser un número entre 0 y ${max}.`);};
+  // Solo se validan los días especiales que se muestran: los demás no cuentan.
+  if(/^202[67]-(0[1-9]|1[0-2])$/.test(state.month)&&[0,1,2].includes(state.delay)){
+    for(const date of specialDaysIn(addMonth(state.month,-state.delay),state.profile)){
+      const day=state.specialDays[date.slice(5)],label=specialDayLabel(date);
+      check(day.special,`horas presenciales del ${label}`,24);check(day.locatedSpecial,`horas localizadas del ${label}`,24);
+      if(day.special+day.locatedSpecial>24)errors.push(`El ${label} no puede sumar más de 24 horas entre presencial y localizada.`);
+    }
+  }
   const checkCents=(value,label)=>{if(value!==null&&round(value)!==value)errors.push(`Revisa ${label}: admite hasta dos decimales.`);};
   for(const [key,value]of Object.entries(state.hours))check(value,`horas ${key}`,744);
   for(const [key,value]of Object.entries(state.overrides))if(value!==null)check(value,`ajuste ${key}`,key==='tax'?100:1000000);
@@ -97,8 +112,11 @@ export function validate(state){
   return [...new Set(errors)];
 }
 export function guardRows(state){
-  const date=addMonth(state.month,-state.delay)+'-01';
-  return ['labour','holiday'].map(mode=>({date,mode,hours:state.hours[mode],rate:state.overrides[mode],aggregate:true})).concat(state.rows).map(row=>{
+  const worked=addMonth(state.month,-state.delay),date=worked+'-01';
+  const general=['labour','holiday'].map(mode=>({date,mode,hours:state.hours[mode],rate:state.overrides[mode],aggregate:true}));
+  const special=specialDaysIn(worked,state.profile).flatMap(day=>SPECIAL_MODES.map(mode=>
+    ({date:day,mode,hours:state.specialDays[day.slice(5)][mode],rate:state.overrides[mode],specialDay:true})));
+  return [...general,...special,...state.rows].map(row=>{
     const grade=gradeOn(row.date,state.profile),rate=rateFor(row.date,grade,row.mode,row.rate,row.hours,state.projectGuardIncrease2027);
     return {...row,grade,...rate,gross:rate.shiftAmount??(rate.rate===null?null:round(row.hours*rate.rate))};
   }).filter(row=>row.hours>0);
@@ -113,6 +131,8 @@ export function monthlyRaw(state){
   const fixed=fixedFor(state.month,p,o),rows=guardRows(state),warnings=[],errors=[];
   rows.forEach(r=>{if(r.gross===null)errors.push(r.reason);});
   const guards=round(rows.reduce((sum,r)=>sum+(r.gross??0),0));
+  const specialGuards=round(rows.filter(r=>SPECIAL_MODES.includes(r.mode)).reduce((sum,r)=>sum+(r.gross??0),0));
+  const ordinaryGuards=round(guards-specialGuards);
   const extra=o.extra??extraFor(state.month,p,o);
   const vacation=state.vacation.enabled?round(state.vacation.average*state.vacation.fraction):0;
   const prorata=o.prorata??(fixed.activeDays?prorataFor(state.month,p,o):0);
@@ -138,9 +158,10 @@ export function monthlyRaw(state){
   if(o.ss===null)warnings.push('Cotización estimada: prorrata provisional = dos mensualidades del fijo vigente / 12 (devengo anualizado). Los incrementos de guardias se imputan a su mes trabajado; otros devengos previos pueden cambiar sus topes.');
   if(p.unemploymentRate===1.55&&o.ss===null)warnings.push('Desempleo: aplicas el 1,55 % de trabajador por un supuesto específico, como discapacidad reconocida de al menos el 33 %. El contrato MIR temporal ordinario tiene el 1,60 % en 2026.');
   if(year===2027)warnings.push('Proyección 2027: sueldo base estimado con el incremento estatal del 4,5 % sobre la tabla de 2026, pendiente del cierre del IPC y de la tabla SERMAS. Bases de cotización estimadas. IRPF según algoritmo 2026 con la minoración del RDL 38/2026. MEI y mínimos formativos tienen reglas publicadas.');
+  if(state.rows.some(row=>SPECIAL_MODES.includes(row.mode)))warnings.push('Hay tramos con modalidad especial de una versión anterior. Los días especiales tienen ahora su propio bloque cuando el mes trabajado es diciembre o enero: no repitas esas horas.');
   if(rows.some(row=>row.projectionRule))warnings.push('Guardias 2027: estimación con un 4,5 % sobre la tabla de julio del BOCM, pendiente de la tabla definitiva del SERMAS. Puedes comparar sin esta actualización en el selector de guardias.');
   if(state.month>='2027-09')warnings.push('Desde septiembre de 2027 cambia la normativa de jornada. Estas horas mensuales no certifican descansos ni límites por guardia y no se recortan automáticamente.');
-  return {fixed,rows,guards,extra,vacation,prorata,parts,contributions,ss,gross,warnings,errors};
+  return {fixed,rows,guards,ordinaryGuards,specialGuards,extra,vacation,prorata,parts,contributions,ss,gross,warnings,errors};
 }
 // Previsión de cobros del año: no se almacena historial de nóminas. Las horas
 // anuales se distribuyen uniformemente entre los meses con residencia activa.
