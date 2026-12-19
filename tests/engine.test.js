@@ -248,9 +248,9 @@ test('Días especiales: solo en diciembre y enero, y dentro de la residencia',()
   p.endDate='';p.gradeDates=['2027-01-05','','','',''];assert.deepEqual(specialDaysIn('2027-01',p),['2027-01-06']);
 });
 
-test('Navidad 2026 cobrada en enero: guardias de 24 h al doble de la festiva y subtotal propio',()=>{
+test('Navidad 2026 cobrada en enero: guardias por defecto de 24 h al doble de la festiva y subtotal propio',()=>{
   const s=scenario();s.month='2027-01';s.hours.holiday=10;
-  s.specialDays['12-24']='special';s.specialDays['12-25']='locatedSpecial';
+  s.specialDays['2026-12-24']={mode:'special',hours:24};s.specialDays['2026-12-25']={mode:'locatedSpecial',hours:24};
   const r=calculate(s);assert.deepEqual(r.errors,[]);
   // R2 de diciembre de 2026: 24 h × 2 × 18,23 = 875,04 €; la localizada, la mitad.
   assert.deepEqual(r.rows.filter(row=>row.specialDay).map(row=>[row.date,row.mode,row.hours,row.rate,row.gross]),
@@ -261,33 +261,55 @@ test('Navidad 2026 cobrada en enero: guardias de 24 h al doble de la festiva y s
   s.delay=0;const jan=calculate(s);assert.deepEqual(jan.errors,[]);assert.equal(jan.specialGuards,0);
 });
 
-test('Fuera de diciembre y enero las guardias especiales no cuentan',()=>{
-  const s=scenario();s.month='2026-11';s.specialDays['12-24']='special';
+test('Fuera de diciembre y enero las guardias especiales no cuentan y quedan aisladas por año',()=>{
+  const s=scenario();s.month='2026-11';s.specialDays['2026-12-24']={mode:'special',hours:24};
   const r=calculate(s);assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,0);assert.equal(r.guards,0);
   s.month='2027-01';assert.equal(calculate(s).specialGuards,875.04);
+  // Cambiar a enero de 2026 (diciembre de 2025) o diciembre de 2027 no arrastra la selección de 2026.
+  s.month='2026-01';assert.deepEqual(calculate(s).errors,[]);assert.equal(calculate(s).specialGuards,0);
+  s.month='2027-12';s.delay=0;assert.deepEqual(calculate(s).errors,[]);assert.equal(calculate(s).specialGuards,0);
+  s.month='2027-01';s.delay=1;
   s.profile.endDate='2026-12-20';const ended=calculate(s);assert.deepEqual(ended.errors,[]);assert.equal(ended.specialGuards,0);
-  s.specialDays['12-25']='12h';assert.match(calculate(s).errors.join(' '),/Revisa la guardia del 25 de diciembre/);
+  s.specialDays['2026-12-25']={mode:'12h',hours:24};assert.match(calculate(s).errors.join(' '),/Revisa la guardia del 25 de diciembre de 2026/);
 });
 
 test('Enero: guardia completa de Reyes 2026 y proyección 2027',()=>{
   const s=scenario();s.profile.gradeDates=['2024-09-01','2025-09-01','','',''];s.month='2026-02';s.overrides.tax=15;
-  s.specialDays['01-06']='special';const r=calculate(s);assert.deepEqual(r.errors,[]);
+  s.specialDays['2026-01-06']={mode:'special',hours:24};const r=calculate(s);assert.deepEqual(r.errors,[]);
   assert.deepEqual([r.specialGuards,r.rows[0].shiftAmount],[833.28,833.28]);
-  s.specialDays['01-06']='locatedSpecial';assert.equal(calculate(s).specialGuards,416.64);
-  const t=scenario();t.month='2027-02';t.specialDays['01-01']='special';
+  s.specialDays['2026-01-06']={mode:'locatedSpecial',hours:24};assert.equal(calculate(s).specialGuards,416.64);
+  // 12 h en Reyes 2026 usa la regla horaria (doble de la festiva), no la tabla de 24 h.
+  s.specialDays['2026-01-06']={mode:'special',hours:12};assert.equal(calculate(s).specialGuards,416.64);
+  assert.equal(calculate(s).rows[0].shiftAmount,undefined);
+  const t=scenario();t.month='2027-02';t.specialDays['2027-01-01']={mode:'special',hours:24};
   const projected=calculate(t);assert.equal(projected.specialGuards,960);assert.equal(projected.rows[0].projectionRule,'guardUpdate2027');
   t.projectGuardIncrease2027=false;assert.equal(calculate(t).specialGuards,918.72);
 });
 
 test('Tarifa especial del centro: sustituye la derivada y es necesaria en diciembre de 2025',()=>{
-  const s=scenario();s.month='2027-01';s.specialDays['12-25']='locatedSpecial';s.specialDays['12-31']='special';
+  const s=scenario();s.month='2027-01';s.specialDays['2026-12-25']={mode:'locatedSpecial',hours:24};s.specialDays['2026-12-31']={mode:'special',hours:24};
   s.overrides.special=40;s.overrides.locatedSpecial=20;const manual=calculate(s);
   assert.equal(manual.specialGuards,1440);assert.ok(manual.rows.every(row=>row.status==='manual'));
   s.overrides.special=null;s.overrides.locatedSpecial=null;assert.equal(calculate(s).specialGuards,1312.56);
-  const old=scenario();old.month='2026-01';old.specialDays['12-24']='special';
+  const old=scenario();old.month='2026-01';old.specialDays['2025-12-24']={mode:'special',hours:24};
   assert.match(calculate(old).errors.join(' '),/fuera de las tablas/);
   old.overrides.special=30;old.overrides.ss=150;const r=calculate(old);
   assert.deepEqual(r.errors,[]);assert.equal(r.specialGuards,720);
+});
+
+test('Días especiales desde septiembre 2027: 17 h por defecto y horas editables',()=>{
+  const d=defaultState();
+  assert.equal(d.specialDays['2026-12-24'].hours,24);
+  assert.equal(d.specialDays['2027-01-06'].hours,24);
+  assert.equal(d.specialDays['2027-12-24'].hours,17);
+  assert.equal(d.specialDays['2027-12-31'].hours,17);
+  const s=scenario();s.month='2027-12';s.delay=0;s.specialDays['2027-12-24'].mode='special';
+  // R3 en dic 2027 con +4,5 %: festiva 22,86 €/h -> especial 45,72 €/h × 17 h = 777,24 €
+  assert.equal(calculate(s).specialGuards,777.24);
+  s.specialDays['2027-12-24'].hours=12;
+  assert.equal(calculate(s).specialGuards,548.64);
+  s.specialDays['2027-12-24'].hours=25;
+  assert.match(calculate(s).errors.join(' '),/horas del 24 de diciembre de 2027/);
 });
 
 test('Un tramo especial antiguo se sigue calculando y avisa de no duplicar',()=>{
@@ -303,4 +325,47 @@ test('Un escenario v1 anterior recibe los días especiales vacíos y conserva su
   const loaded=loadState(storage);assert.equal(loaded.error,false);
   assert.deepEqual(loaded.state,{...old,specialDays:d.specialDays,overrides:{...old.overrides,special:null,locatedSpecial:null}});
   assert.deepEqual(calculate(loaded.state).errors,[]);
+});
+
+test('Migración de specialDays legado MM-DD a fechas completas del mes trabajado',()=>{
+  const storage=storageMock(),old=scenario();
+  old.month='2027-01';old.delay=1;
+  old.specialDays={'12-24':'special','12-25':'','12-31':'locatedSpecial','01-01':'special','01-06':''};
+  storage.setItem(STORAGE_KEY,JSON.stringify(old));
+  const loaded=loadState(storage);assert.equal(loaded.error,false);
+  assert.deepEqual(loaded.state.specialDays['2026-12-24'],{mode:'special',hours:24});
+  assert.deepEqual(loaded.state.specialDays['2026-12-31'],{mode:'locatedSpecial',hours:24});
+  assert.deepEqual(loaded.state.specialDays['2025-12-24'],{mode:'',hours:24});
+  assert.deepEqual(loaded.state.specialDays['2027-01-01'],{mode:'',hours:24});
+  assert.deepEqual(calculate(loaded.state).errors,[]);
+});
+
+test('Alta inicial de R1 a mitad de mes admite horas generales sin error falso de cambio de curso',()=>{
+  const s=defaultState();s.configured=true;
+  s.profile.gradeDates=['2026-06-05','2027-06-05','2028-06-05','2029-06-05','2030-06-05'];
+  s.month='2026-07';s.delay=1;s.hours.labour=17;s.overrides.tax=15;
+  const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.equal(r.rows[0].date,'2026-06-05');
+  assert.equal(r.rows[0].grade,1);
+  assert.equal(r.guards,212.5);
+});
+
+test('extraFor no traslada overrides.training del mes de cobro a cursos previos del semestre',()=>{
+  const p=scenario(2).profile;
+  // R1 hasta el 31/05/2026, R2 desde el 01/06/2026 -> extra de junio 2026 pondera 182 días R1 (solo dic-may 2026 = 182 días)
+  const autoExtra=extraFor('2026-06',p);
+  const withTrainingOverride=extraFor('2026-06',p,{training:999});
+  // Como todos los 182 días de dic 2025–may 2026 son R1 (no R2), cambiar training para junio no debe alterar la extra de R1.
+  assert.equal(withTrainingOverride,autoExtra);
+  // Si el mes de cobro ya incluye días del curso actual en el semestre (R2 desde 2026-05-01), sí pondera solo esos días.
+  p.gradeDates[1]='2026-05-01';
+  const expected=round(((151*1525.55)+(31*(1387.24+999)))/182);
+  assert.equal(extraFor('2026-06',p,{training:999}),expected);
+});
+
+test('Guardias anteriores a 2026 con tarifa manual 0 € no exigen cotización manual',()=>{
+  const s=scenario();s.month='2026-01';s.delay=1;s.overrides.tax=15;
+  s.rows=[{date:'2025-12-10',mode:'labour',hours:10,rate:0}];
+  const r=calculate(s);assert.deepEqual(r.errors,[]);
+  assert.equal(r.guards,0);
 });

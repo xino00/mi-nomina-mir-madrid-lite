@@ -1,6 +1,6 @@
 // Las tablas conservan los importes de los originales. La revisión general de
 // guardias 2027 se modela como una proyección independiente y seleccionable.
-export const REVIEWED = '2026-12-06';
+export const REVIEWED = '2026-12-19';
 export const SOURCES = {
   salary: {title:'Orden de nóminas SERMAS 2026', url:'https://www.bocm.es/boletin/CM_Orden_BOCM/2026/02/09/BOCM-20260209-6.PDF', location:'Arts. 13.2–3 y 28, págs. 35 y 43; anexo V.6, pág. 78 del boletín', from:'2026-01-01', status:'publicada'},
   salary2027: {title:'RDL 37/2026 · incremento retributivo 2027',url:'https://www.boe.es/eli/es/rdl/2026/11/17/37',location:'Art. 1.1 y 1.6, incremento del 4,5 % sobre la referencia de cierre de 2026',from:'2027-01-01',status:'publicada'},
@@ -11,11 +11,13 @@ export const SOURCES = {
   training: {title:'RD 951/2026 · formación y jornada', url:'https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf', location:'Art. único.4–5 y disposición final única', from:'2027-01-01', status:'publicada'},
   residence: {title:'RD 1146/2006 · relación de residencia', url:'https://www.boe.es/eli/es/rd/2006/10/06/1146/con', location:'Art. 7.2: dos extras semestrales', from:'2006-10-08', status:'publicada'},
   ss: {title:'Orden de cotización 2026', url:'https://www.boe.es/eli/es/o/2026/03/30/pjc297', location:'Arts. 1–4, 7, 16, 17 y 33.2', from:'2026-01-01', status:'publicada'},
+  ss2027: {title:'RDL 46/2026 · cotización 2027',url:'https://www.boe.es/eli/es/rdl/2026/12/15/46',location:'Arts. 2.1, 3.1–3.3 y DA 2.ª: tope máximo 5.340,90 € (+4,7 %), bases mínimas ligadas al SMI, MEI, solidaridad y prórroga de tipos',from:'2027-01-01',status:'publicada'},
   mirContract: {title:'TGSS · contrato de residencia',url:'https://www.seg-social.es/wps/wcm/connect/wss/599102f2-371f-421b-8160-acebd76029a2/2012-11_V1.pdf?MOD=AJPERES',location:'Noticias RED 2012/11, pág. 1, Médicos internos residentes (408/508)',from:'2006-10-08',status:'publicada'},
   partialBases: {title:'TGSS · ajuste mensual de las bases',url:'https://www.seg-social.es/wps/wcm/connect/wss/b86a3dba-9bce-4c87-9d0c-f357d382a76b/Reglas%2Bpara%2Bdeterminar%2Bel%2Bcontrol%2Bde%2Bbases%2Bcon%2Bajuste%2Bmensual.pdf?MOD=AJPERES',location:'Sistema de Liquidación Directa, págs. 4 y 12, apartados 1, 6.1 y 6.2',from:'2024-12',status:'publicada'},
   smi2027: {title:'RD 1013/2026 · salario mínimo 2027',url:'https://www.boe.es/eli/es/rd/2026/11/18/1013',location:'Art. 1, SMI mensual de 1.286 €; referencia para la estimación de bases mínimas',from:'2027-01-01',status:'publicada'},
   lgss: {title:'Ley General de la Seguridad Social', url:'https://www.boe.es/eli/es/rdlg/2015/10/30/8/con', location:'Art. 19 bis; disposiciones transitorias 42 y 43', from:'2027-01-01', status:'publicada'},
-  aeat: {title:'AEAT · algoritmo de retenciones 2026', url:'https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml', location:'Algoritmos de 2026, apartados III–VI; referencia provisional para 2027', from:'2026-01-01', status:'publicada'},
+  aeat: {title:'AEAT · algoritmo de retenciones 2026', url:'https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml', location:'Algoritmos de 2026, apartados III–VI', from:'2026-01-01', status:'publicada'},
+  aeat2027: {title:'AEAT · algoritmo de retenciones 2027',url:'https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2027/ALGORITMO_2027.pdf',location:'Algoritmo de 2027 (16/12/2026), apartados III–VI; incorpora la minoración del art. 85.3 RIRPF',from:'2027-01-01',status:'publicada'},
   irpf: {title:'Reglamento IRPF', url:'https://www.boe.es/eli/es/rd/2007/03/30/439/con', location:'Arts. 80–87; mínimo de relaciones laborales especiales, art. 86.2', from:'2026-01-01', status:'publicada'},
   tax2027: {title:'RDL 38/2026 · retenciones 2027',url:'https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24120#a6',location:'Art. 6, nueva minoración del art. 85.3 del Reglamento del IRPF',from:'2027-01-01',status:'publicada'},
 };
@@ -36,8 +38,11 @@ export const GUARD_TABLES = [
 // Días con doble valor por hora del acuerdo MIR. Solo diciembre y enero los tienen.
 export const SPECIAL_DAYS = {'12-24':'Nochebuena','12-25':'Navidad','12-31':'Nochevieja','01-01':'Año Nuevo','01-06':'Reyes'};
 export const SPECIAL_MODES = ['special','locatedSpecial'];
-// Una guardia de día especial es siempre completa: 24 h, presencial o localizada.
+// Horas por defecto: 24 h hasta agosto de 2027 y 17 h desde septiembre de 2027 (RD 951/2026), editable por día.
 export const SPECIAL_GUARD_HOURS = 24;
+export const SPECIAL_GUARD_HOURS_POST_SEP_2027 = 17;
+export const defaultSpecialHours = date => date >= '2027-09-01' ? SPECIAL_GUARD_HOURS_POST_SEP_2027 : SPECIAL_GUARD_HOURS;
+export const SPECIAL_DATES = ['2025-12-24','2025-12-25','2025-12-31','2026-01-01','2026-01-06','2026-12-24','2026-12-25','2026-12-31','2027-01-01','2027-01-06','2027-12-24','2027-12-25','2027-12-31'];
 // Los tramos con fecha ya no ofrecen las modalidades especiales: tienen bloque propio.
 export const ROW_MODES = ['labour','holiday','locatedLabour','locatedHoliday'];
 export const MODES = {

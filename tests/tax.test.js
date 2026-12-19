@@ -91,3 +91,9 @@ test('2027 · umbrales de la minoración de cuota por rendimientos del trabajo',
     assert.ok(Math.abs(tax.workIncomeRelief-expected)<1e-8);
   }
 });
+
+test('Regularización con bruto restante cero devuelve tipo 0 %',()=>{
+  const tax=estimateTax({gross:30000,contributions:1950,regularize:true,accumulatedGross:30000,accumulatedWithheld:4926});
+  assert.equal(tax.remainingGross,0);
+  assert.equal(tax.rate,0);
+});

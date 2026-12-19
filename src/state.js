@@ -1,4 +1,4 @@
-import {SPECIAL_DAYS,SPECIAL_MODES} from './rules.js';
+import {SPECIAL_DAYS,SPECIAL_DATES,SPECIAL_MODES,defaultSpecialHours} from './rules.js';
 export const STORAGE_KEY = 'mi-nomina-mir-madrid-lite.v1';
 export function defaultState() {
   return {
@@ -8,9 +8,9 @@ export function defaultState() {
       accumulated:{enabled:false,year:2026,gross:0,withheld:0}},
     month:'2026-11', delay:1, projectGuardIncrease2027:true,
     hours:{labour:0,holiday:0}, rows:[],
-    // Modalidad de la guardia de 24 h de cada día especial ('' si no hay). Solo cuentan
-    // los días del mes trabajado dentro de la residencia.
-    specialDays:Object.fromEntries(Object.keys(SPECIAL_DAYS).map(day=>[day,''])),
+    // Modalidad y horas de la guardia de cada día especial fechado ('' si no hay).
+    // Por defecto 24 h hasta agosto de 2027 y 17 h desde septiembre de 2027.
+    specialDays:Object.fromEntries(SPECIAL_DATES.map(date=>[date,{mode:'',hours:defaultSpecialHours(date)}])),
     overrides:{tax:null,ss:null,salary:null,training:null,extra:null,prorata:null,labour:null,holiday:null,special:null,locatedSpecial:null},
     vacation:{enabled:false,average:0,fraction:1}, otherGross:0,otherDeductions:0,
   };
@@ -27,6 +27,24 @@ export function loadState(storage) {
     // Conserva los escenarios v1 previos y solo añade los campos nuevos.
     if(s?.version===1&&!Object.hasOwn(s,'projectGuardIncrease2027'))s.projectGuardIncrease2027=d.projectGuardIncrease2027;
     if(s?.version===1&&!Object.hasOwn(s,'specialDays'))s.specialDays=d.specialDays;
+    else if(s?.version===1&&s.specialDays&&typeof s.specialDays==='object'&&!Array.isArray(s.specialDays)){
+      const keys=Object.keys(s.specialDays);
+      if(keys.some(k=>Object.hasOwn(SPECIAL_DAYS,k))){
+        if(Object.values(s.specialDays).some(v=>typeof v!=='string'))throw Error();
+        const migrated=defaultState().specialDays;
+        if(typeof s.month==='string'&&/^202[67]-(0[1-9]|1[0-2])$/.test(s.month)&&[0,1,2].includes(s.delay)){
+          const worked=new Date(Date.UTC(Number(s.month.slice(0,4)),Number(s.month.slice(5))-1-s.delay,1)).toISOString().slice(0,7);
+          for(const [day,mode]of Object.entries(s.specialDays)){
+            if(!Object.hasOwn(SPECIAL_DAYS,day)||!mode||day.slice(0,2)!==worked.slice(5,7))continue;
+            const fullDate=`${worked.slice(0,4)}-${day}`;
+            if(Object.hasOwn(migrated,fullDate))migrated[fullDate]={mode,hours:defaultSpecialHours(fullDate)};
+          }
+        }
+        s.specialDays=migrated;
+      }else{
+        for(const date of SPECIAL_DATES)if(!Object.hasOwn(s.specialDays,date))s.specialDays[date]={mode:'',hours:defaultSpecialHours(date)};
+      }
+    }
     if(s?.version===1&&s.overrides&&typeof s.overrides==='object')for(const mode of SPECIAL_MODES)if(!Object.hasOwn(s.overrides,mode))s.overrides[mode]=null;
     if(!validShape(s,d))throw Error();
     return {state:s,error:false};

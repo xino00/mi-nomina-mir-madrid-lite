@@ -1,5 +1,5 @@
-// AEAT ALGORITMO_2026.pdf y Algoritmo Retenciones-2026_10sept.pdf,
-// pp. 10, 22–24 y 29–33. Subconjunto peninsular descrito en la interfaz.
+// AEAT ALGORITMO_2026.pdf, Algoritmo Retenciones-2026_10sept.pdf y ALGORITMO_2027.pdf (16/12/2026).
+// Subconjunto peninsular descrito en la interfaz.
 // Retención del trabajo, no cuota de la declaración de renta.
 import {round} from './money.js';
 const trunc=n=>Math.trunc((n+1e-10)*100)/100;
@@ -29,7 +29,7 @@ export function estimateTax({gross,contributions,situation='3',minimumRate=15,ac
   const remainingGross=regularize?round(gross-accumulatedGross):gross;
   const previousWithholding=regularize?accumulatedWithheld:0;
   const rateBeforeLimits=remainingGross>0?trunc(Math.max(0,quota-previousWithholding)/remainingGross*100):0;
-  const rate=gross===0?0:Math.min(47,Math.max(minimumRate,rateBeforeLimits));
+  const rate=gross===0||remainingGross<=0?0:Math.min(47,Math.max(minimumRate,rateBeforeLimits));
   const annualWithheld=round(Math.max(0,remainingGross)*rate/100+previousWithholding);
   // Cuota mantiene máxima precisión hasta el truncamiento del tipo.
   return {gross,contributions,rnt,expenses,reduction,base,workIncomeRelief,quota,threshold,remainingGross,previousWithholding,rateBeforeLimits,rate,annualWithheld,regularize};

@@ -1,6 +1,6 @@
 # Verificación de Lite
 
-Revisión del 27 de noviembre de 2026.
+Revisión del 19 de diciembre de 2026.
 
 ## Recibos de noviembre de 2026
 
@@ -39,7 +39,7 @@ Ejemplos sintéticos de conciliación en euros, reproducibles en `tests/receipt.
 ## Límites pendientes
 
 - Período exacto de extras MIR pendiente de confirmación primaria específica SERMAS. Supuestos visibles y ajustes manuales disponibles.
-- Para 2027 siguen pendientes las tablas nominales SERMAS, los topes definitivos y el algoritmo completo de la AEAT. Las proyecciones ya incorporan el incremento salarial general, el SMI y la minoración de cuota publicados en noviembre.
+- Para 2027 siguen pendientes las tablas nominales SERMAS, las bases mínimas definitivas y el reparto oficial de solidaridad en la orden anual. El incremento salarial general (RDL 37/2026), el SMI (RD 1013/2026), la minoración de cuota (RDL 38/2026), el tope máximo de cotización de 5.340,90 € y prórroga de tipos (RDL 46/2026, BOE 16/12/2026) y el algoritmo AEAT 2027 (16/12/2026) ya están publicados.
 - Un navegador simulado no sustituye prueba en un teléfono físico ni la comparación con nóminas reales.
 
 ## Interfaz y publicación

@@ -1,6 +1,6 @@
 # Fuentes y criterios de cálculo
 
-Revisión: 06/12/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
+Revisión: 19/12/2026. «Publicada» significa contrastada en un original oficial; «provisional», referencia anterior, derivación o supuesto; «manual», entrada del usuario. Una norma publicada con efectos futuros no es por ello provisional.
 
 ## Sueldo y complemento formativo
 
@@ -16,7 +16,7 @@ Revisión: 06/12/2026. «Publicada» significa contrastada en un original oficia
 
 Importes en euros, publicados. Se usan las cifras de tabla, sin reconstruir los complementos de 2026 con porcentajes aproximados.
 
-[RD 951/2026](https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf), artículo único.5 y disposición final única.b: desde 1/1/2027 los mínimos formativos son 18/28/38/48/58 % sobre sueldo para R1–R5. **Sustituyen**, no se suman al complemento anterior. La estimación de sueldo base 2027 es 1.449,67 € (1.387,24 × 1,045). El RD vincula el sueldo MIR al sueldo estatutario equivalente y el RDL 37/2026 establece el aumento general. El importe en euros es una proyección pendiente de tabla nominal SERMAS. Se mantiene aparte el 0,5 % de 2026 condicionado al IPC y sus posibles atrasos. [RDL 37/2026, art. 1](https://www.boe.es/eli/es/rdl/2026/11/17/37) · [Ley 55/2003, art. 42.2](https://www.boe.es/eli/es/l/2003/12/16/55/con).
+[RD 951/2026](https://www.boe.es/eli/es/rd/2026/11/04/951/dof/spa/pdf), artículo único.5 y disposición final única.b: desde 1/1/2027 los mínimos formativos son 18/28/38/48/58 % sobre sueldo para R1–R5. **Sustituyen**, no se suman al complemento anterior. La estimación de sueldo base 2027 es 1.449,67 € (1.387,24 × 1,045). El RD vincula el sueldo MIR al sueldo estatutario equivalente y el RDL 37/2026 establece el aumento general. El importe en euros es una proyección pendiente de tabla nominal SERMAS. Se mantiene aparte el 0,5 % de 2026 condicionado al IPC y sus posibles atrasos; si se activa y consolida en 2027, el RDL 37/2026 art. 1.1 aplica el 4,5 % sobre esa referencia actualizada (`1.387,24 × 1,005 × 1,045 ≈ 1.456,92 €`). [RDL 37/2026, art. 1](https://www.boe.es/eli/es/rdl/2026/11/17/37) · [Ley 55/2003, art. 42.2](https://www.boe.es/eli/es/l/2003/12/16/55/con).
 
 ## Guardias
 
@@ -33,11 +33,11 @@ Euros por hora; la última columna es una proyección, no una tarifa definitiva.
 
 Localizada: 50 % de la presencia física; la orden lo publica y el acuerdo conserva la proporción de incremento. Se conserva la media céntima cuando existe hasta redondear el importe del concepto.
 
-El anexo V.6.2.1.b publica el importe de una guardia presencial completa de 24 h en cinco fechas especiales. Para el 1 y el 6 de enero de 2026 se aplica el importe por curso, con el 50 % en localización según la línea de guardias localizadas de la misma tabla. En las cinco fechas indicadas, el acuerdo MIR fija el doble del valor horario. La tabla de febrero confirma que la referencia para el turno especial es la hora festiva. Fuera de esos importes, la tarifa derivada usa el doble de la festiva vigente y se reduce a la mitad en localización. La calculadora trata cada guardia de día especial como una guardia completa de 24 h imputada a ese día. [Acuerdo MIR de 29/11/2006, punto 5](https://www.comunidad.madrid/transparencia/sites/default/files/regulation/documents/446_560_29_noviembre_2006_residentes_0.pdf#page=2).
+El anexo V.6.2.1.b publica el importe de una guardia presencial completa de 24 h en cinco fechas especiales. Para el 1 y el 6 de enero de 2026 se aplica el importe por curso cuando la guardia es de 24 h, con el 50 % en localización según la línea de guardias localizadas de la misma tabla. En las cinco fechas indicadas, el acuerdo MIR fija el doble del valor horario. La tabla de febrero confirma que la referencia para el turno especial es la hora festiva. Fuera de esos importes (o cuando la guardia no sea de 24 h), la tarifa derivada usa el doble de la festiva vigente y se reduce a la mitad en localización. [Acuerdo MIR de 29/11/2006, punto 5](https://www.comunidad.madrid/transparencia/sites/default/files/regulation/documents/446_560_29_noviembre_2006_residentes_0.pdf#page=2).
 
-Los días especiales se introducen en un bloque propio que solo aparece cuando el mes trabajado es diciembre (24, 25 y 31) o enero (1 y 6), y únicamente para las fechas incluidas en la residencia. En otros meses el bloque no existe y sus valores ni cuentan ni se validan. Cada día admite una guardia de 24 h, presencial o localizada, o ninguna. La tarifa del centro sustituye a la derivada en todos los días especiales del mes y es obligatoria si no hay tabla, como en diciembre de 2025. Los tramos con fecha ya no ofrecen modalidades especiales; un tramo especial guardado por una versión anterior se sigue calculando, con aviso para no duplicar guardias. En el recibo, estas guardias figuran en una línea propia.
+Los días especiales se introducen en un bloque propio que solo aparece cuando el mes trabajado es diciembre (24, 25 y 31) o enero (1 y 6), y únicamente para las fechas incluidas en la residencia. Las selecciones se guardan por fecha completa (`AAAA-MM-DD`) para no arrastrarlas entre años distintos; en otros meses el bloque no se muestra y sus valores no cuentan, aunque el validador sigue comprobando su integridad estructural. Cada día admite una guardia presencial o localizada, o ninguna, con horas editables de 0 a 24 (por defecto 24 h hasta agosto de 2027 y 17 h desde septiembre de 2027 por el RD 951/2026). La tarifa del centro sustituye a la derivada en todos los días especiales del mes y es obligatoria si no hay tabla, como en diciembre de 2025. Los tramos con fecha ya no ofrecen modalidades especiales; un tramo especial guardado por una versión anterior se sigue calculando, con aviso para no duplicar guardias. En el recibo, estas guardias figuran en una línea propia.
 
-Las horas generales se sitúan en el primer día del mes trabajado. Si hay un cambio de curso dentro de ese mes, se bloquea el resultado hasta repartirlas en tramos fechados. Cada tramo puede reunir horas de varias guardias bajo la misma tarifa. No es un calendario ni certifica una jornada individual.
+Las horas generales se sitúan en el primer día activo del mes trabajado (p. ej., el día de incorporación de un R1). Si hay un cambio entre dos cursos distintos dentro de ese mes, se bloquea el resultado hasta repartirlas en tramos fechados. Cada tramo puede reunir horas de varias guardias bajo la misma tarifa. No es un calendario ni certifica una jornada individual.
 
 ## Extras y vacaciones
 
@@ -51,15 +51,15 @@ Vacaciones, art. 28.1: media aritmética de atención continuada percibida en lo
 
 ## Cotizaciones del trabajador
 
-[Orden PJC/297/2026](https://www.boe.es/eli/es/o/2026/03/30/pjc297), arts. 1–4, 16, 17 y 33, con efectos 1/1/2026; [LGSS](https://www.boe.es/eli/es/rdlg/2015/10/30/8/con), arts. 19 bis y 147 y DT 42 y 43. Contraste adicional: [Seguridad Social, bases y tipos](https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/10721/10957/583/582).
+[Orden PJC/297/2026](https://www.boe.es/eli/es/o/2026/03/30/pjc297), arts. 1–4, 16, 17 y 33, con efectos 1/1/2026; [RDL 46/2026](https://www.boe.es/eli/es/rdl/2026/12/15/46) (BOE 16/12/2026), arts. 2.1, 3.1–3.3 y DA 2.ª, con efectos 1/1/2027; [LGSS](https://www.boe.es/eli/es/rdlg/2015/10/30/8/con), arts. 19 bis y 147 y DT 38, 42 y 43. Contraste adicional: [Seguridad Social, bases y tipos](https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/CotizacionRecaudacionTrabajadores/10721/10957/583/582).
 
 | Regla | 2026 | 2027 | Estado 2027 |
 |---|---:|---:|---|
-| Base mínima CC grupo 1 | 1.989,30 € | 2.095,20 € | Proyección proporcional al SMI, pendiente de tabla |
-| Base mínima CP/paro/FP | 1.424,40 € | 1.500,33 € | SMI × 14 / 12, pendiente de tabla |
-| Base máxima mensual | 5.101,20 € | 5.101,20 € | Provisional, referencia 2026 |
-| CC | 4,70 % | 4,70 % | Referencia 2026 |
-| FP | 0,10 % | 0,10 % | Referencia 2026 |
+| Base mínima CC grupo 1 | 1.989,30 € | 2.095,20 € | Proyección proporcional al SMI, pendiente de orden anual |
+| Base mínima CP/paro/FP | 1.424,40 € | 1.500,33 € | SMI × 14 / 12, pendiente de orden anual |
+| Base máxima mensual | 5.101,20 € | 5.340,90 € | Publicada (RDL 46/2026, +4,7 %, 178,03 €/día × 30) |
+| CC | 4,70 % | 4,70 % | Publicada (prorrogada, RDL 46/2026 DA 2.ª) |
+| FP | 0,10 % | 0,10 % | Publicada (prorrogada, RDL 46/2026 DA 2.ª) |
 | MEI | 0,15 % | 0,17 % | Publicada |
 | Solidaridad trabajador | 0,19 / 0,21 / 0,24 % | 0,23 / 0,25 / 0,29 % | Derivada, provisional |
 
@@ -71,11 +71,11 @@ El MIR ordinario a jornada completa tiene contrato 408, relación especial 9902.
 
 En los límites de cotización del personal mensual, el mes completo equivale a 30 días. En el alta o cese durante el mes, la proporción se obtiene con los días de alta. [TGSS, reglas de control de bases con ajuste mensual, apartados 6.1 y 6.2](https://www.seg-social.es/wps/wcm/connect/wss/b86a3dba-9bce-4c87-9d0c-f357d382a76b/Reglas%2Bpara%2Bdeterminar%2Bel%2Bcontrol%2Bde%2Bbases%2Bcon%2Bajuste%2Bmensual.pdf?MOD=AJPERES).
 
-Las guardias se agrupan por mes trabajado. Para el mes actual se calcula la base con su fijo, prorrata y devengos. Para cada mes anterior, se suma la diferencia entre su cotización con todas las guardias y sin ellas. Así se respeta el suelo y el tope de ese período, y no se carga otra vez la cuota fija. Si existieron otros devengos anteriores no representados, debe ajustarse la cuota. Guardias anteriores a 2026 exigen tarifa y cuota total manuales.
+Las guardias se agrupan por mes trabajado. Para el mes actual se calcula la base con su fijo, prorrata y devengos. Para cada mes anterior, se suma la diferencia entre su cotización con todas las guardias y sin ellas. Así se respeta el suelo y el tope de ese período, y no se carga otra vez la cuota fija. En la práctica, algunos centros del SERMAS integran las guardias a mes vencido en la base del mes de cobro en lugar de liquidarlas contra el mes trabajado, lo que puede generar diferencias puntuales si se cruza de año o de tope máximo. Si existieron otros devengos anteriores no representados, debe ajustarse la cuota. Guardias anteriores a 2026 exigen tarifa y cuota total manuales.
 
 ## Retención IRPF
 
-[AEAT: algoritmos y servicio 2026](https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml). Originales: [enero–9 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/ALGORITMO_2026.pdf) y [desde 10 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/Algoritmo%20Retenciones-2026_10sept.pdf), páginas 10, 22–24 y 29–33. Los cambios temporales no alteran el subconjunto peninsular admitido. Desde enero de 2027 se incorpora la minoración publicada para rendimientos derivados de trabajo efectivo. Hasta 18.004 € anuales puede minorar hasta 1.033,58 € de cuota, con reducción progresiva del 20 % del exceso y límite de la cuota disponible. Para retribuciones mixtas con prestaciones, se requiere el tipo aplicable según nómina. Las demás reglas se proyectan desde 2026 a la espera del algoritmo AEAT del ejercicio. [RDL 38/2026, art. 6](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24120#a6).
+[AEAT: algoritmos y servicio 2026](https://sede.agenciatributaria.gob.es/Sede/Retenciones.shtml). Originales: [enero–9 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/ALGORITMO_2026.pdf), [desde 10 septiembre](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2026/Algoritmo%20Retenciones-2026_10sept.pdf) y [ejercicio 2027 (16/12/2026)](https://sede.agenciatributaria.gob.es/static_files/Sede/Programas_ayuda/Retenciones/2027/ALGORITMO_2027.pdf), páginas 10, 22–24 y 29–33. Los cambios temporales de 2026 no alteran el subconjunto peninsular admitido. Desde enero de 2027 se incorpora la minoración publicada para rendimientos derivados de trabajo efectivo (`REDUSMI`, pág. 31 del algoritmo 2027). Hasta 18.004 € anuales puede minorar hasta 1.033,58 € de cuota, con reducción progresiva del 20 % del exceso y límite de la cuota disponible, antes del límite del 43 % (art. 85.4 RIRPF). Para retribuciones mixtas con prestaciones, se requiere el tipo aplicable según nómina. [RDL 38/2026, art. 6](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24120#a6).
 
 Formulario acotado: menor de 65 años, situaciones 2 o 3 sin descendientes, ascendientes, discapacidad, movilidad geográfica, vivienda anterior a 2013, pensiones compensatorias, anualidades ni rendimientos irregulares; territorio común fuera de territorios bonificados. Otras circunstancias exigen porcentaje manual. No admite como automático atrasos de ejercicios anteriores, regímenes especiales ni rentas distintas del trabajo ordinario.
 

@@ -76,14 +76,22 @@ test('solidaridad con los tres tramos y cuotas redondeadas por tramo', () => {
   assert.equal(contributionFor(month({ fixed: 5101.2, prorata: 0 })).solidarity, 0);
 });
 
-test('2027 cambia MEI y solidaridad, conservando bases identificadas como provisionales', () => {
+test('2027 cambia MEI, tope máximo (RDL 46/2026) y solidaridad, conservando mínimas y reparto como provisionales', () => {
   const result2026 = contributionFor(month({ fixed: 8000, prorata: 0 }));
   const result2027 = contributionFor(month({ fixed: 8000, prorata: 0, year: 2027 }));
   assert.equal(result2026.mei, 7.65);
-  assert.equal(result2027.mei, 8.67);
-  assert.deepEqual(result2027.solidarityAmounts, [1.17, 5.1, 1.01]);
-  assert.equal(result2027.solidarity, 7.28);
+  assert.equal(result2027.ccBase, 5340.9);
+  assert.equal(result2027.mei, 9.08);
+  assert.deepEqual(result2027.solidarityBases, [534.09, 2125.01, 0]);
+  assert.deepEqual(result2027.solidarityAmounts, [1.23, 5.31, 0]);
+  assert.equal(result2027.solidarity, 6.54);
+  const top2027 = contributionFor(month({ fixed: 9000, prorata: 0, year: 2027 }));
+  assert.deepEqual(top2027.solidarityBases, [534.09, 2136.36, 988.65]);
+  assert.deepEqual(top2027.solidarityAmounts, [1.23, 5.34, 2.87]);
+  assert.equal(top2027.solidarity, 9.44);
   assert.equal(result2027.parameters.status.mei, 'publicada');
+  assert.equal(result2027.parameters.status.common, 'publicada');
+  assert.equal(result2027.parameters.status.training, 'publicada');
   assert.equal(result2027.parameters.status.bases, 'provisional');
   assert.equal(result2027.parameters.status.solidarity, 'provisional');
   assert.equal(result2027.provisional, true);
@@ -99,7 +107,7 @@ test('el ajuste de desempleo 1,55 % queda marcado como manual', () => {
   assert.equal(result.unemployment, 36.17);
   assert.equal(result.parameters.status.unemployment, 'manual');
   assert.equal(contributionFor(month()).parameters.status.unemployment, 'publicada');
-  assert.equal(contributionFor(month({year: 2027})).parameters.status.unemployment, 'provisional');
+  assert.equal(contributionFor(month({year: 2027})).parameters.status.unemployment, 'publicada');
 });
 
 test('la extra no tiene un segundo cargo: solo se usa la prorrata explícita', () => {

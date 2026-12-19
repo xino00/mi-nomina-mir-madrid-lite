@@ -21,7 +21,7 @@ function employeeQuota(month, index, variables) {
   const fixed = fixedPay(month,index);
   const base = fixed + Math.round(fixed/6) + variables;
   const cc = Math.max(month<'2027'?198930:209520,base), cp = Math.max(month<'2027'?142440:150033,base);
-  assert.ok(base <= 510120);
+  assert.ok(base <= (month<'2027'?510120:534090));
   return Math.round(cc*470/10000) + Math.round(cp*160/10000)
     + Math.round(cp*10/10000) + Math.round(cc*(month<'2027'?15:17)/10000);
 }

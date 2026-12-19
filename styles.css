@@ -273,12 +273,15 @@ p.hint { margin-bottom: 14px; }
 .especiales > .hint { margin-bottom: 4px; }
 .dia-especial {
   display: grid;
-  grid-template-columns: minmax(10.5rem, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 2fr) 5.5rem;
   gap: 8px 12px;
   align-items: center;
   padding: 12px 0;
   border-bottom: 1px solid var(--linea);
 }
+.dia-horas { gap: 4px; font-size: 12px; color: var(--tinta-suave); }
+.dia-horas input { min-height: 44px; padding: 6px 8px; font-size: 14px; font-family: var(--mono); color: var(--tinta); }
+.dia-horas input:disabled { opacity: .5; cursor: not-allowed; }
 .opciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .opcion {
   position: relative;
@@ -479,8 +482,9 @@ noscript p { max-width: 1120px; margin: 0 auto; padding: 0 32px 32px; }
   .hours-grid input { height: 60px; font-size: 26px; }
   .hours-grid .hint { min-height: 4.4em; }
   .especiales { padding-inline: 12px; }
-  .dia-especial { grid-template-columns: minmax(0, 1fr); }
-  .dia-fecha { flex-direction: row; align-items: baseline; gap: 8px; }
+  .dia-especial { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+  .dia-fecha { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
+  .dia-horas { align-self: end; }
   .especiales .mas-info .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
   .mes h2 { font-size: 24px; }
   .workspace { padding-top: 22px; }

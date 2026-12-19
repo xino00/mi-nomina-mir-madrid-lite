@@ -1,21 +1,27 @@
 import {reconcileReceipt} from './receipt.js';
-import {calculate,validate,addMonth,gradeOn,rateFor,monthDays,fixedAt,specialDaysIn,specialDayLabel,round} from './engine.js';
+import {calculate,validate,addMonth,gradeOn,activeGradesIn,rateFor,monthDays,fixedAt,specialDaysIn,specialDayLabel,round} from './engine.js';
 import {defaultState,loadState,saveState,clearState} from './state.js';
-import {SOURCES,MODES,ROW_MODES,SPECIAL_DAYS,SPECIAL_MODES,SPECIAL_GUARD_HOURS} from './rules.js';
+import {REVIEWED,SOURCES,MODES,ROW_MODES,SPECIAL_DAYS,SPECIAL_MODES,defaultSpecialHours} from './rules.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always'}).format(n);
 const number=n=>new Intl.NumberFormat('es-ES',{maximumFractionDigits:20}).format(n);
 const monthLabel=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m)?new Intl.DateTimeFormat('es-ES',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-15T12:00:00Z')):'Mes pendiente';
+const reviewedLabel=d=>new Intl.DateTimeFormat('es-ES',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
+const readNumber=(el,nullable=false)=>el.validity?.badInput?NaN:el.value===''?(nullable?null:NaN):Number(el.value);
+const validMonth=m=>/^202[67]-(0[1-9]|1[0-2])$/.test(m);
+const workedMonthOf=()=>validMonth(state.month)?addMonth(state.month,-state.delay):null;
 const parsed=loadState();let state=parsed.state;
 let storageError=parsed.error;
+let lastSpecialWorked=null;
+$('reviewed-date').textContent=`Revisión: ${reviewedLabel(REVIEWED)}`;
 const overrideLabels={tax:'IRPF (%)',ss:'Cotizaciones totales (€)',salary:'Sueldo mensual (€)',training:'Complemento formativo mensual (€)',extra:'Paga extra (€)',prorata:'Prorrata mensual de extras para cotización (€)',labour:'Tarifa presencial laborable (€/h)',holiday:'Tarifa presencial sábado, domingo o festivo (€/h)'};
 const forecastLabels={labour:'Horas laborables al año',holiday:'Horas sábados, domingos y festivos al año',locatedLabour:'Horas localizadas laborables al año',locatedHoliday:'Horas localizadas sábados, domingos y festivos al año',specialGross:'Importe anual de guardias especiales (€)',otherGross:'Otros ingresos anuales sujetos (€)'};
-function numericInput(id,label,nullable=false,max=1000000){return `<div class="${nullable?'override-field':'number-field'}"><label for="${id}">${esc(label)}</label><input id="${id}" type="number" min="0" max="${max}" step="0.01" inputmode="decimal" ${nullable?'placeholder="Automático"':''}>${nullable?`<span class="override-meta"><span id="${id}-status" class="tag">Automático</span><button type="button" data-reset="${id}">Volver a automático</button></span>`:''}</div>`;}
+function numericInput(id,label,nullable=false,max=1000000,step='0.01'){return `<div class="${nullable?'override-field':'number-field'}"><label for="${id}">${esc(label)}</label><input id="${id}" type="number" min="0" max="${max}" step="${step}" inputmode="decimal" ${nullable?'placeholder="Automático"':''}>${nullable?`<span class="override-meta"><span id="${id}-status" class="tag">Automático</span><button type="button" data-reset="${id}">Volver a automático</button></span>`:''}</div>`;}
 $('grade-dates').innerHTML=Array.from({length:5},(_,i)=>`<label>Inicio de R${i+1}<input id="grade-${i}" type="date" ${i===0?'required':''}></label>`).join('');
 $('forecast-fields').innerHTML=Object.entries(forecastLabels).map(([key,label])=>numericInput('forecast-'+key,label)).join('');
 $('forecast-overrides').innerHTML=numericInput('forecast-grossOverride','Bruto anual total previsto (€)',true)+numericInput('forecast-ssOverride','Cotizaciones anuales previstas (€)',true);
-$('overrides').innerHTML=Object.entries(overrideLabels).map(([key,label])=>numericInput('override-'+key,label,true,key==='tax'?100:1000000)).join('');
+$('overrides').innerHTML=Object.entries(overrideLabels).map(([key,label])=>numericInput('override-'+key,label,true,key==='tax'?100:1000000,['labour','holiday'].includes(key)?'any':'0.01')).join('');
 const specialModeLabels={special:'Presencial',locatedSpecial:'Localizada'};
 const specialChoices={'':'Sin guardia',...specialModeLabels};
 // Los cinco días se crean una vez; refresh() solo muestra los del mes trabajado.
@@ -23,9 +29,10 @@ $('special-rows').innerHTML=Object.entries(SPECIAL_DAYS).map(([day,name])=>`<div
   <p id="day-${day}-name" class="dia-fecha"><strong>${esc(name)}</strong><span id="day-${day}-date">${esc(specialDayLabel(day))}</span></p>
   <div class="opciones" role="radiogroup" aria-labelledby="day-${day}-name">${Object.entries(specialChoices).map(([mode,label])=>
     `<label class="opcion"><input type="radio" name="special-${day}" value="${mode}" data-day="${day}">${label}</label>`).join('')}</div>
+  <label class="dia-horas"><span>Horas</span><input id="day-${day}-hours" type="number" min="0" max="24" step="0.01" inputmode="decimal" data-day-hours="${day}"></label>
   <p id="day-${day}-result" class="row-result"></p>
 </div>`).join('');
-$('special-overrides').innerHTML=SPECIAL_MODES.map(mode=>numericInput('override-'+mode,`${specialModeLabels[mode]} (€/h)`,true)).join('');
+$('special-overrides').innerHTML=SPECIAL_MODES.map(mode=>numericInput('override-'+mode,`${specialModeLabels[mode]} (€/h)`,true,1000000,'any')).join('');
 $('sources').innerHTML=Object.entries(SOURCES).map(([key,s])=>`<div class="source"><div><a href="${s.url}" target="_blank" rel="noreferrer">${esc(s.title)}</a><p>${esc(s.location)}</p></div><div><span class="tag${s.status==='provisional'?' provisional':''}">${s.status==='provisional'?'Provisional':'Publicada'}</span><p>Efectos: ${esc(s.from)}</p></div></div>`).join('');
 const documentLabels={gross:'Total devengado (€)',ss:'Cuotas del trabajador a la Seguridad Social (€)',
   withheld:'IRPF retenido (€)',otherDeductions:'Demás descuentos (€)',declaredNet:'Líquido que figura en el recibo (€), opcional'};
@@ -37,7 +44,7 @@ const bindings=new Map();
 function bind(id,get,set,kind='number'){
   bindings.set(id,{get,set,kind});
   $(id).addEventListener(kind==='checkbox'||kind==='string'?'change':'input',()=>{
-    const element=$(id),value=kind==='checkbox'?element.checked:kind==='string'?element.value:kind==='nullable'&&element.value===''?null:element.value===''?NaN:Number(element.value);
+    const element=$(id),value=kind==='checkbox'?element.checked:kind==='string'?element.value:readNumber(element,kind==='nullable');
     set(value);refresh();
   });
 }
@@ -55,7 +62,15 @@ for(const key of ['grossOverride','ssOverride'])bind('forecast-'+key,()=>state.p
 for(const key of [...Object.keys(overrideLabels),...SPECIAL_MODES])bind('override-'+key,()=>state.overrides[key],v=>state.overrides[key]=v,'nullable');
 $('special-rows').addEventListener('change',event=>{
   const e=event.target;if(!e.dataset.day)return;
-  state.specialDays[e.dataset.day]=e.value;refresh();
+  const worked=workedMonthOf(),fullDate=worked?`${worked.slice(0,4)}-${e.dataset.day}`:null;
+  if(!fullDate||!Object.hasOwn(state.specialDays,fullDate))return;
+  state.specialDays[fullDate].mode=e.value;refresh();
+});
+$('special-rows').addEventListener('input',event=>{
+  const e=event.target;if(!e.dataset.dayHours)return;
+  const worked=workedMonthOf(),fullDate=worked?`${worked.slice(0,4)}-${e.dataset.dayHours}`:null;
+  if(!fullDate||!Object.hasOwn(state.specialDays,fullDate))return;
+  state.specialDays[fullDate].hours=readNumber(e,false);refresh();
 });
 bind('accumulated-enabled',()=>state.profile.accumulated.enabled,v=>state.profile.accumulated.enabled=v,'checkbox');
 bind('accumulated-year',()=>state.profile.accumulated.year,v=>state.profile.accumulated.year=v);
@@ -68,7 +83,7 @@ bind('other-gross',()=>state.otherGross,v=>state.otherGross=v);
 bind('other-deductions',()=>state.otherDeductions,v=>state.otherDeductions=v);
 function fill(){
   for(const [id,b]of bindings){if(b.kind==='checkbox')$(id).checked=b.get();else $(id).value=b.get()??'';}
-  for(const [day,mode]of Object.entries(state.specialDays))for(const input of document.getElementsByName('special-'+day))input.checked=input.value===mode;
+  lastSpecialWorked=null;
   $('special-rates').open=SPECIAL_MODES.some(mode=>state.overrides[mode]!==null);
   const grade=gradeOn(state.month+'-01',state.profile)||1;
   $('anchor-grade').value=grade;$('anchor-date').value=state.profile.gradeDates[grade-1];
@@ -82,7 +97,7 @@ function renderRows(){
 $('rows').addEventListener('input',event=>{
   const e=event.target;if(!e.hasAttribute('data-row'))return;
   const row=state.rows[Number(e.dataset.row)],key=e.dataset.key;
-  row[key]=['date','mode'].includes(key)?e.value:key==='rate'&&e.value===''?null:e.value===''?NaN:Number(e.value);refresh();
+  row[key]=['date','mode'].includes(key)?e.value:readNumber(e,key==='rate');refresh();
 });
 $('rows').addEventListener('click',event=>{
   const e=event.target;
@@ -104,8 +119,8 @@ $('suggest-dates').addEventListener('click',()=>{
   if(!date||!$('anchor-date').reportValidity())return;
   const y=Number(date.slice(0,4));
   state.profile.gradeDates=Array.from({length:5},(_,i)=>{
-    const targetYear=y+i-grade+1,month=date.slice(5,7),day=Math.min(Number(date.slice(8)),monthDays(`${targetYear}-${month}`));
-    return `${targetYear}-${month}-${String(day).padStart(2,'0')}`;
+    const targetYear=y+i-grade+1,yearText=String(targetYear).padStart(4,'0'),month=date.slice(5,7),day=Math.min(Number(date.slice(8)),monthDays(`${yearText}-${month}`));
+    return `${yearText}-${month}-${String(day).padStart(2,'0')}`;
   });
   for(let i=0;i<5;i++)$('grade-'+i).value=state.profile.gradeDates[i];refresh();
 });
@@ -149,10 +164,12 @@ function netProof(result){
 }
 function appliedReferences(result){
   const o=state.overrides,refs=new Set();
-  if(o.salary===null||o.training===null)refs.add('salary');
-  if(state.month>='2027-01'){
-    if(o.salary===null){refs.add('salary2027');refs.add('estatutario');}
-    if(o.training===null)refs.add('training');
+  if(result.fixed.activeDays>0){
+    if(o.salary===null){
+      refs.add('salary');
+      if(state.month>='2027-01'){refs.add('salary2027');refs.add('estatutario');}
+    }
+    if(o.training===null)refs.add(state.month>='2027-01'?'training':'salary');
   }
   if(result.extra&&o.extra===null){refs.add('salary');refs.add('residence');}
   if(state.vacation.enabled)refs.add('salary');
@@ -162,11 +179,12 @@ function appliedReferences(result){
     if(row.projectionRule){refs.add(row.projectionRule);refs.add('salary2027');}
   }
   if(o.ss===null){
-    refs.add('ss');refs.add('mirContract');
+    refs.add('mirContract');
+    if(result.parts.some(part=>part.parameters.year===2026))refs.add('ss');
+    if(result.parts.some(part=>part.parameters.year===2027)){refs.add('ss2027');refs.add('ss');refs.add('lgss');refs.add('smi2027');}
     if(result.parts.some(part=>part.parameters.contributionDays<30))refs.add('partialBases');
-    if(state.month>='2027-01'){refs.add('lgss');refs.add('smi2027');}
   }
-  if(o.tax===null){refs.add('aeat');refs.add('irpf');if(state.month>='2027-01')refs.add('tax2027');}
+  if(o.tax===null){refs.add(state.month>='2027-01'?'aeat2027':'aeat');refs.add('irpf');if(state.month>='2027-01')refs.add('tax2027');}
   return refs.size?`<h3>Fuentes aplicadas al recibo</h3><ul>${[...refs].map(key=>`<li>${sourceLink(key)}. ${esc(SOURCES[key].location)}</li>`).join('')}</ul>`:'';
 }
 function payPeriods(months){
@@ -272,34 +290,49 @@ const weekday=date=>new Intl.DateTimeFormat('es-ES',{weekday:'long',timeZone:'UT
 // El bloque solo existe si el mes trabajado es diciembre o enero y el día cae en la residencia.
 function renderSpecialDays(worked){
   const dates=worked?specialDaysIn(worked,state.profile):[];
+  const workedChanged=worked!==lastSpecialWorked;
+  lastSpecialWorked=worked;
   $('special-days').hidden=!dates.length;
   if(!dates.length)return;
   $('special-title').textContent=`Días especiales de ${monthLabel(worked)}`;
   for(const day of Object.keys(SPECIAL_DAYS)){
     const date=dates.find(d=>d.slice(5)===day);
     $('day-'+day).hidden=!date;if(!date)continue;
+    const entry=state.specialDays[date]??{mode:'',hours:defaultSpecialHours(date)};
+    for(const input of document.getElementsByName('special-'+day))input.checked=input.value===entry.mode;
+    const hoursInput=$(`day-${day}-hours`);
+    hoursInput.disabled=!entry.mode;
+    if(workedChanged||document.activeElement!==hoursInput)hoursInput.value=Number.isFinite(entry.hours)?entry.hours:'';
     $(`day-${day}-date`).textContent=`${weekday(date)}, ${specialDayLabel(date)}`;
-    $(`day-${day}-result`).textContent=specialDayResult(date,day);
+    $(`day-${day}-result`).textContent=specialDayResult(date,entry);
   }
-  // Sin tabla aplicable (diciembre de 2025) la tarifa del centro es obligatoria: se muestra abierta.
-  if(dates.some(date=>SPECIAL_MODES.some(mode=>rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode]).rate===null)))$('special-rates').open=true;
+  // Abre la tarifa del centro al entrar en un mes sin tabla o si una modalidad elegida carece de tarifa.
+  const chosenMissing=dates.some(date=>{
+    const entry=state.specialDays[date];
+    return entry?.mode&&rateFor(date,gradeOn(date,state.profile),entry.mode,state.overrides[entry.mode],entry.hours,state.projectGuardIncrease2027).rate===null;
+  });
+  const tableMissing=workedChanged&&dates.some(date=>SPECIAL_MODES.every(mode=>rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode],defaultSpecialHours(date),state.projectGuardIncrease2027).rate===null));
+  if(tableMissing||chosenMissing)$('special-rates').open=true;
 }
-// Importe de la guardia de 24 h elegida o, sin elegir, de las dos modalidades.
-function specialDayResult(date,day){
-  const grade=gradeOn(date,state.profile),chosen=state.specialDays[day];
-  const rates=SPECIAL_MODES.map(mode=>({mode,...rateFor(date,grade,mode,state.overrides[mode],SPECIAL_GUARD_HOURS,state.projectGuardIncrease2027)}));
-  const amount=r=>r.shiftAmount??round(SPECIAL_GUARD_HOURS*r.rate);
+// Importe de la guardia elegida (con sus horas) o, sin elegir, de las dos modalidades por defecto.
+function specialDayResult(date,entry){
+  const grade=gradeOn(date,state.profile),chosen=entry?.mode??'';
+  const hours=chosen?entry.hours:defaultSpecialHours(date);
+  const validHours=Number.isFinite(hours)&&hours>=0&&hours<=24;
+  const rates=SPECIAL_MODES.map(mode=>({mode,...rateFor(date,grade,mode,state.overrides[mode],validHours?hours:0,state.projectGuardIncrease2027)}));
+  const amount=r=>r.shiftAmount??round(hours*r.rate);
   const describe=r=>{
     const label=specialModeLabels[r.mode]+(state.overrides[r.mode]!==null?' (centro)':'');
     if(r.rate===null)return `${label} sin tarifa`;
+    if(!validHours)return `${label}: revisa las horas (0–24)`;
     if(!chosen)return `${label} ${money(amount(r))}`;
     return r.shiftAmount!==undefined?`${label}: guardia completa de 24 h = ${money(r.shiftAmount)}`:
-      `${label}: ${SPECIAL_GUARD_HOURS} h × ${number(r.rate)} €/h = ${money(amount(r))}`;
+      `${label}: ${number(hours)} h × ${number(r.rate)} €/h = ${money(amount(r))}`;
   };
   const shown=chosen?rates.filter(r=>r.mode===chosen):rates;
   // El aviso de tarifa solo importa si falta la elegida o, sin elegir, si faltan todas.
   const missing=shown.every(r=>r.rate===null)&&shown[0].reason,automatic=shown.find(r=>r.status!=='manual');
-  return `${shown.map(describe).join(' · ')}${chosen||missing?'':' por guardia de 24 h'}. ${missing||`R${grade}${automatic?', '+automatic.status:''}.`}`;
+  return `${shown.map(describe).join(' · ')}${chosen||missing?'':` por guardia de ${number(hours)} h`}. ${missing||`R${grade}${automatic?', '+automatic.status:''}.`}`;
 }
 function specialOrigin(rows){
   if(rows.some(r=>r.status==='manual'))return 'Incluye tarifa del centro';
@@ -315,20 +348,26 @@ function refresh(persist=true){
   if(fromDocument){renderDocument();return;}
   let result;
   try{result=calculate(state);}catch{result={errors:['Revisa los datos introducidos. No se ha calculado un resultado con datos inválidos.']};}
-  if(persist&&validate(state).length===0){const saved=saveState(state);$('storage-status').textContent=saved?'Guardado solo en este navegador. Sin historial anual.':'No se pudo guardar. El cálculo funciona, pero perderás los datos al cerrar.';}
+  if(persist&&validate(state).length===0){const saved=saveState(state);if(saved)storageError=false;$('storage-status').textContent=saved?'Guardado solo en este navegador. Sin historial anual.':'No se pudo guardar. El cálculo funciona, pero perderás los datos al cerrar.';}
   if(storageError)$('storage-status').textContent='No se pudo recuperar la configuración anterior. Revisa los datos antes de guardar; no se ha enviado nada.';
-  $('profile-summary').textContent=state.configured?`R${gradeOn(state.month+'-01',state.profile)||'—'}, situación fiscal ${state.profile.situation}`:'Empieza aquí';
+  const monthValid=validMonth(state.month),monthGrades=monthValid?activeGradesIn(state.month,state.profile).grades:[];
+  const gradeText=!monthGrades.length?'R—':monthGrades.length===1?`R${monthGrades[0]}`:`R${monthGrades[0]} → R${monthGrades.at(-1)}`;
+  $('profile-summary').textContent=state.configured?`${gradeText}, situación fiscal ${state.profile.situation}`:'Empieza aquí';
   $('accumulated-fields').hidden=!state.profile.accumulated.enabled;
   $('vacation-average').disabled=!state.vacation.enabled;$('vacation-fraction').disabled=!state.vacation.enabled;
   for(const key of [...Object.keys(overrideLabels),...SPECIAL_MODES])status('override-'+key+'-status',state.overrides[key]!==null);
   for(const key of ['grossOverride','ssOverride'])status('forecast-'+key+'-status',state.profile.forecast[key]!==null);
-  const date=/^202[67]-(0[1-9]|1[0-2])$/.test(state.month)?addMonth(state.month,-state.delay)+'-01':null;
-  $('worked-month').textContent=date?monthLabel(date.slice(0,7)):'—';
+  const worked=monthValid?addMonth(state.month,-state.delay):null;
+  const activeWorked=worked?activeGradesIn(worked,state.profile):null;
+  const effectiveDate=activeWorked?(activeWorked.firstActiveDate??(worked+'-01')):null;
+  $('worked-month').textContent=worked?monthLabel(worked):'—';
   for(const mode of ['labour','holiday']){
-    const r=date?rateFor(date,gradeOn(date,state.profile),mode,state.overrides[mode],0,state.projectGuardIncrease2027):null;
-    $('rate-'+mode).textContent=r?.rate!==null&&r?.rate!==undefined?`${number(r.rate)} €/h, R${gradeOn(date,state.profile)}, ${r.status}`:'Tarifa pendiente';
+    if(activeWorked?.grades.length>1){$('rate-'+mode).textContent='Cambio de curso: usa tramos con fecha';continue;}
+    const grade=effectiveDate?gradeOn(effectiveDate,state.profile):0;
+    const r=effectiveDate?rateFor(effectiveDate,grade,mode,state.overrides[mode],0,state.projectGuardIncrease2027):null;
+    $('rate-'+mode).textContent=r?.rate!==null&&r?.rate!==undefined?`${number(r.rate)} €/h, R${grade}, ${r.status}`:'Tarifa pendiente';
   }
-  renderSpecialDays(date?.slice(0,7));
+  renderSpecialDays(worked);
   state.rows.forEach((row,i)=>{
     const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate,row.hours,state.projectGuardIncrease2027);
     status('row-status-'+i,row.rate!==null);
@@ -337,21 +376,23 @@ function refresh(persist=true){
   renderErrors(result.errors??[]);
   $('net').textContent=$('net-bar').textContent=result.errors?.length?'—':money(result.net);
   $('result-month').textContent=monthLabel(state.month);
-  $('result-note').textContent=state.month>='2027-01'?'Estimación 2027 con sueldo y topes provisionales. Consulta las reglas aplicadas.':'Estimación con supuestos. Revisa su origen debajo.';
-  const gStart=gradeOn(state.month+'-01',state.profile),gEnd=gradeOn(state.month+'-'+monthDays(state.month),state.profile);
-  $('result-grade').textContent=gStart===gEnd?`R${gStart||'—'}`:`R${gStart||'—'} → R${gEnd}`;
+  $('result-note').textContent=state.month>='2027-01'?'Estimación 2027 con sueldo y bases mínimas provisionales; tope máximo y algoritmo AEAT publicados.':'Estimación con supuestos. Revisa su origen debajo.';
+  $('result-grade').textContent=gradeText;
   const o=state.overrides;
   if(result.gross===undefined||result.errors?.length){$('breakdown').innerHTML=emptyReceipt('El desglose aparecerá aquí cuando los datos estén completos.');$('calculation-detail').innerHTML='<p>El resultado aparecerá cuando los datos necesarios estén completos.</p>';}
   else{
+    const ordinaryRows=result.rows.filter(r=>!SPECIAL_MODES.includes(r.mode));
+    const ordinaryOrigin=ordinaryRows.some(r=>r.status==='manual')?'Manual · incluye tarifas manuales':ordinaryRows.some(r=>r.status==='provisional')?'Provisional · proyección +4,5 % sobre tabla 2027':'Tarifa y curso según fecha trabajada';
+    const trainingOrigin=o.training!==null?'Manual':state.month>='2027-01'?(o.salary===null?'Provisional · mínimo 2027 × sueldo estimado':'Publicado · mínimo 2027 × sueldo manual'):'Publicado · tabla SERMAS 2026';
     $('breakdown').innerHTML=
       line('Sueldo',result.fixed.salary,o.salary!==null?'Manual':state.month>='2027-01'?'Provisional · sueldo 2026 × 1,045':'Publicado · tabla SERMAS 2026')+
-      line('Complemento formativo',result.fixed.training,o.training!==null?'Manual':state.month>='2027-01'?'Mínimo publicado 2027 × sueldo de referencia':'Publicado · tabla SERMAS 2026')+
-      line('Guardias',result.ordinaryGuards,result.rows.some(r=>r.status==='manual'&&!SPECIAL_MODES.includes(r.mode))?'Incluye tarifas manuales':'Tarifa y curso según fecha trabajada')+
+      line('Complemento formativo',result.fixed.training,trainingOrigin)+
+      line('Guardias',result.ordinaryGuards,ordinaryOrigin)+
       (result.rows.some(r=>SPECIAL_MODES.includes(r.mode))?line('Guardias de días especiales',result.specialGuards,specialOrigin(result.rows.filter(r=>SPECIAL_MODES.includes(r.mode)))):'')+
       (result.extra||o.extra!==null?line('Paga extra',result.extra,o.extra!==null?'Manual':'Provisional · ponderada por curso'): '')+
       (state.vacation.enabled?line('Compensación vacacional',result.vacation,'Manual · media y fracción introducidas'): '')+
       (state.otherGross?line('Otros devengos',state.otherGross,'Manual · sujetos a IRPF y cotización'): '')+
-      line(`IRPF ${number(result.rate)} %`,result.withheld,o.tax!==null?'Manual':'Estimación · algoritmo AEAT 2026','ded')+
+      line(`IRPF ${number(result.rate)} %`,result.withheld,o.tax!==null?'Manual':`Estimación · algoritmo AEAT ${state.month.slice(0,4)}`,'ded')+
       line('Cotizaciones',result.ss,o.ss!==null?'Manual · cuota total':'Estimadas · bases por mes de devengo','ded')+
       (state.otherDeductions?line('Otros descuentos',state.otherDeductions,'Manual','ded'): '')+
       `<tr class="total"><th scope="row">Totales</th><td>${money(result.gross)}</td><td>${money(result.ss+result.withheld+result.otherDeductions)}</td></tr>`;
