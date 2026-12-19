@@ -35,8 +35,24 @@ test('Admite céntimos exactos y rechaza decimales excesivos e importes no finit
   const valid = {gross:1.15,ss:.29,withheld:.57,otherDeductions:.01,declaredNet:.28};
   assert.deepEqual(reconcileReceipt(valid),{errors:[],net:.28,difference:0});
   for (const key of Object.keys(valid)) {
-    for (const invalid of [NaN,Infinity,-Infinity,.001,1.005,1_000_000.01,-1_000_000.01]) {
+    const outOfRange = key === 'declaredNet' ? [4_000_000.01,-4_000_000.01] : [1_000_000.01,-1_000_000.01];
+    for (const invalid of [NaN,Infinity,-Infinity,.001,1.005,...outOfRange]) {
       assert.ok(reconcileReceipt({...valid,[key]:invalid}).errors.length);
     }
   }
+});
+
+test('Admite líquido declarado exacto hasta ±4.000.000 €', () => {
+  assert.deepEqual(
+    reconcileReceipt({gross:1_000_000,ss:0,withheld:0,otherDeductions:-1_000_000,declaredNet:2_000_000}),
+    {errors:[],net:2_000_000,difference:0},
+  );
+  assert.deepEqual(
+    reconcileReceipt({gross:1_000_000,ss:-1_000_000,withheld:-1_000_000,otherDeductions:-1_000_000,declaredNet:4_000_000}),
+    {errors:[],net:4_000_000,difference:0},
+  );
+  assert.deepEqual(
+    reconcileReceipt({gross:-1_000_000,ss:1_000_000,withheld:1_000_000,otherDeductions:1_000_000,declaredNet:-4_000_000}),
+    {errors:[],net:-4_000_000,difference:0},
+  );
 });

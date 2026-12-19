@@ -176,3 +176,16 @@ test('alta expresa con remuneración cero y mes posterior al cese tienen distint
     assert.throws(() => contributionFor({...empty, contributionDays: days}), RangeError);
   }
 });
+
+test('contributionIncrement sin días explícitos y base cero usa los mismos días en antes y después', () => {
+  const result = contributionIncrement(month({ fixed: 0, prorata: 0, other: 0, guards: 100 }));
+  assert.equal(result.before.parameters.contributionDays, 30);
+  assert.equal(result.after.parameters.contributionDays, 30);
+  assert.equal(result.total, 0);
+  const withNull = contributionIncrement(month({ fixed: 0, prorata: 0, other: 0, guards: 100, contributionDays: null }));
+  assert.equal(withNull.total, 0);
+  const zeroAll = contributionIncrement(month({ fixed: 0, prorata: 0, other: 0, guards: 0 }));
+  assert.equal(zeroAll.before.parameters.contributionDays, 0);
+  assert.equal(zeroAll.after.parameters.contributionDays, 0);
+  assert.equal(zeroAll.total, 0);
+});

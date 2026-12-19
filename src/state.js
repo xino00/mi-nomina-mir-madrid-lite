@@ -30,18 +30,38 @@ export function loadState(storage) {
     else if(s?.version===1&&s.specialDays&&typeof s.specialDays==='object'&&!Array.isArray(s.specialDays)){
       const keys=Object.keys(s.specialDays);
       if(keys.some(k=>Object.hasOwn(SPECIAL_DAYS,k))){
-        if(Object.values(s.specialDays).some(v=>typeof v!=='string'))throw Error();
+        if(keys.some(k=>!Object.hasOwn(SPECIAL_DAYS,k)&&!SPECIAL_DATES.includes(k)))throw Error();
         const migrated=defaultState().specialDays;
-        if(typeof s.month==='string'&&/^202[67]-(0[1-9]|1[0-2])$/.test(s.month)&&[0,1,2].includes(s.delay)){
-          const worked=new Date(Date.UTC(Number(s.month.slice(0,4)),Number(s.month.slice(5))-1-s.delay,1)).toISOString().slice(0,7);
-          for(const [day,mode]of Object.entries(s.specialDays)){
-            if(!Object.hasOwn(SPECIAL_DAYS,day)||!mode||day.slice(0,2)!==worked.slice(5,7))continue;
-            const fullDate=`${worked.slice(0,4)}-${day}`;
-            if(Object.hasOwn(migrated,fullDate))migrated[fullDate]={mode,hours:defaultSpecialHours(fullDate)};
-          }
+        const explicit=new Set();
+        for(const [key,val]of Object.entries(s.specialDays)){
+          if(!SPECIAL_DATES.includes(key))continue;
+          if(!validShape(val,{mode:'',hours:0}))throw Error();
+          migrated[key]={...val};
+          explicit.add(key);
+        }
+        const canShift=typeof s.month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s.month)&&[0,1,2].includes(s.delay);
+        let workedYear='',workedMonth='',workedInRange=false;
+        if(canShift){
+          const total=Number(s.month.slice(0,4))*12+(Number(s.month.slice(5,7))-1)-s.delay;
+          const wy=Math.floor(total/12),wm=((total%12)+12)%12+1;
+          workedYear=String(wy).padStart(4,'0');
+          workedMonth=String(wm).padStart(2,'0');
+          workedInRange=wy===2026||wy===2027;
+        }
+        for(const [day,mode]of Object.entries(s.specialDays)){
+          if(!Object.hasOwn(SPECIAL_DAYS,day))continue;
+          if(typeof mode!=='string')throw Error();
+          if(!mode||!canShift)continue;
+          let fullDate=null;
+          if(day.slice(0,2)===workedMonth)fullDate=`${workedYear}-${day}`;
+          else if(!workedInRange)fullDate=`${s.month.slice(0,4)}-${day}`;
+          else continue;
+          if(!fullDate||!Object.hasOwn(migrated,fullDate))throw Error();
+          if(!explicit.has(fullDate))migrated[fullDate]={mode,hours:defaultSpecialHours(fullDate)};
         }
         s.specialDays=migrated;
       }else{
+        if(keys.some(k=>!SPECIAL_DATES.includes(k)))throw Error();
         for(const date of SPECIAL_DATES)if(!Object.hasOwn(s.specialDays,date))s.specialDays[date]={mode:'',hours:defaultSpecialHours(date)};
       }
     }
@@ -65,7 +85,10 @@ export function validShape(s,d=defaultState()) {
       if(key==='gradeDates'&&(actual.length!==5||actual.some(x=>typeof x!=='string')))return false;
       if(key==='rows'&&(actual.length>100||actual.some(row=>!validShape(row,{date:'',mode:'',hours:0,rate:null}))))return false;
     }
-    else if(typeof value==='object'){if(!validShape(actual,value))return false;}
+    else if(typeof value==='object'){
+      if(!validShape(actual,value))return false;
+      if(key==='specialDays'&&Object.keys(actual).some(k=>!SPECIAL_DATES.includes(k)))return false;
+    }
     else if(typeof actual!==typeof value||(typeof actual==='number'&&!Number.isFinite(actual)))return false;
   }
   return s.version===undefined||s.version===1;

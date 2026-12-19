@@ -13,11 +13,13 @@ export function reconcileReceipt(receipt) {
   const cents = {};
   for (const [key,label] of Object.entries(receiptFields)) {
     const value = receipt?.[key];
+    const limit = key === 'declaredNet' ? 4_000_000 : 1_000_000;
+    const limitLabel = key === 'declaredNet' ? '4.000.000' : '1.000.000';
     if (value == null && key === 'declaredNet') continue;
     if (value == null) {
       errors.push(`Introduce el importe de «${label}», también si es cero.`);
-    } else if (!Number.isFinite(value) || Math.abs(value) > 1_000_000) {
-      errors.push(`Revisa «${label}». Admite importes entre −1.000.000 y 1.000.000 €.`);
+    } else if (!Number.isFinite(value) || Math.abs(value) > limit) {
+      errors.push(`Revisa «${label}». Admite importes entre −${limitLabel} y ${limitLabel} €.`);
     } else {
       const amount = Math.round(value * 100);
       if (amount / 100 !== value) errors.push(`Revisa «${label}». Admite hasta dos decimales.`);

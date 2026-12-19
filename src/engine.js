@@ -4,8 +4,53 @@ import {estimateTax} from './tax.js';
 import {validShape} from './state.js';
 import {round,receiptBalances} from './money.js';
 export {round} from './money.js';
-export const monthDays=month=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).getUTCDate();
-export const addMonth=(month,n)=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+n,1)).toISOString().slice(0,7);
+const YEAR_MONTH_RE=/^(-?\d{4})-(0[1-9]|1[0-2])$/;
+const MONTHS_ES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const FIELD_LABELS={
+  labour:'guardias laborables',
+  holiday:'guardias festivas',
+  locatedLabour:'guardias localizadas laborables',
+  locatedHoliday:'guardias localizadas festivas',
+  special:'guardia especial presencial',
+  locatedSpecial:'guardia especial localizada',
+  tax:'IRPF manual',
+  ss:'Seguridad Social manual',
+  salary:'sueldo base',
+  training:'complemento de formación',
+  extra:'paga extra',
+  prorata:'prorrata de pagas extra',
+  grossOverride:'bruto anual previsto',
+  ssOverride:'Seguridad Social anual prevista',
+  specialGross:'bruto de días especiales',
+  otherGross:'otros devengos',
+  gross:'bruto acumulado',
+  withheld:'IRPF retenido acumulado',
+};
+const fieldLabel=key=>FIELD_LABELS[key]??key;
+function parseYearMonth(month){
+  if(typeof month!=='string')return null;
+  const match=YEAR_MONTH_RE.exec(month);
+  if(!match)return null;
+  return {year:Number(match[1]),month:Number(match[2])};
+}
+function formatYearMonth(year,month){
+  return `${year<0?'-':''}${String(Math.abs(year)).padStart(4,'0')}-${String(month).padStart(2,'0')}`;
+}
+export function monthDays(month){
+  const parsed=parseYearMonth(month);
+  if(!parsed)return 0;
+  const {year,month:m}=parsed;
+  if(m===2)return (year%4===0&&(year%100!==0||year%400===0))?29:28;
+  return [4,6,9,11].includes(m)?30:31;
+}
+export function addMonth(month,n){
+  const parsed=parseYearMonth(month);
+  if(!parsed||!Number.isInteger(n))return month;
+  const total=parsed.year*12+(parsed.month-1)+n;
+  const targetYear=Math.floor(total/12);
+  const targetMonth=((total%12)+12)%12+1;
+  return formatYearMonth(targetYear,targetMonth);
+}
 export function validDate(date){return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&!isNaN(Date.parse(date))&&new Date(date+'T12:00:00Z').toISOString().slice(0,10)===date;}
 export function gradeOn(date,profile){if(profile.endDate&&date>profile.endDate)return 0;let grade=0;profile.gradeDates.forEach((from,i)=>{if(from&&from<=date)grade=i+1;});return grade;}
 export function activeGradesIn(month,profile){
@@ -22,7 +67,10 @@ export function specialDaysIn(month,profile){
   return Object.keys(SPECIAL_DAYS).filter(day=>day.slice(0,2)===month.slice(5,7))
     .map(day=>`${month.slice(0,4)}-${day}`).filter(date=>gradeOn(date,profile)>0);
 }
-export const specialDayLabel=date=>`${Number(date.slice(-2))} de ${date.slice(-5,-3)==='12'?'diciembre':'enero'}`;
+export function specialDayLabel(date){
+  if(!validDate(date))return date;
+  return `${Number(date.slice(8,10))} de ${MONTHS_ES[Number(date.slice(5,7))-1]}`;
+}
 export function fixedAt(date,grade,overrides={}){
   if(!grade)return {salary:0,training:0,total:0};
   const salary=overrides.salary??(date>='2027-01-01'?SALARY_2027:SALARY_2026);
@@ -41,7 +89,7 @@ export function fixedFor(month,profile,overrides={}){
 // Supuesto explícito: dic–may / jun–nov, ponderado por días y grados.
 // Se valoran los grados a la fecha de la paga, no a su antigua tarifa histórica.
 export function extraFor(month,profile,overrides={}){
-  if(!['06','12'].includes(month.slice(5))||(profile.endDate&&month+'-01'>profile.endDate))return 0;
+  if(!parseYearMonth(month)||!['06','12'].includes(month.slice(-2))||(profile.endDate&&month+'-01'>profile.endDate))return 0;
   const payDate=month+'-01',currentGrade=gradeOn(payDate,profile);
   let total=0,days=0;
   for(let k=-6;k<0;k++){
@@ -60,6 +108,7 @@ export function prorataFor(month,profile,overrides={}) {
   return round(fixedFor(month,profile,overrides).total*2/12);
 }
 export function rateFor(date,grade,mode,manual=null,hours=0,projectGuardIncrease2027=true){
+  if(!Object.hasOwn(MODES,mode))return {rate:null,status:'error',reason:'Modalidad de guardia no válida.'};
   if(!grade)return {rate:null,status:'manual',reason:'La fecha trabajada queda fuera del período de residencia. Revisa la fecha o el perfil.'};
   if(manual!==null)return {rate:manual,status:'manual',source:null,from:date};
   const table=GUARD_TABLES.filter(t=>t.from<=date).at(-1);
@@ -95,20 +144,23 @@ export function validate(state){
   for(const [date,entry]of Object.entries(state.specialDays)){
     const label=`${specialDayLabel(date)} de ${date.slice(0,4)}`;
     if(!['',...SPECIAL_MODES].includes(entry.mode))errors.push(`Revisa la guardia del ${label}.`);
-    check(entry.hours,`horas del ${label}`,24);
+    if(entry.mode!=='')check(entry.hours,`horas del ${label}`,24);
   }
-  const checkCents=(value,label)=>{if(value!==null&&round(value)!==value)errors.push(`Revisa ${label}: admite hasta dos decimales.`);};
-  for(const [key,value]of Object.entries(state.hours))check(value,`horas ${key}`,744);
-  for(const [key,value]of Object.entries(state.overrides))if(value!==null)check(value,`ajuste ${key}`,key==='tax'?100:1000000);
-  for(const [key,value]of Object.entries(state.profile.forecast))if(value!==null)check(value,`previsión ${key}`);
-  for(const [key,value]of Object.entries(state.profile.accumulated))if(['gross','withheld'].includes(key))check(value,`acumulado ${key}`);
+  const checkCents=(value,label)=>{if(value!==null&&Number.isFinite(value)&&Number.isFinite(Math.abs(value)*100)&&round(value)!==value)errors.push(`Revisa ${label}: admite hasta dos decimales.`);};
+  const overrideLabel=key=>['tax','ss'].includes(key)?fieldLabel(key):`ajuste de ${fieldLabel(key)}`;
+  const forecastLabel=key=>['grossOverride','ssOverride'].includes(key)?fieldLabel(key):`previsión de ${fieldLabel(key)}`;
+  for(const [key,value]of Object.entries(state.hours))check(value,`horas de ${fieldLabel(key)}`,744);
+  for(const [key,value]of Object.entries(state.overrides))if(value!==null)check(value,overrideLabel(key),key==='tax'?100:1000000);
+  for(const [key,value]of Object.entries(state.profile.forecast))if(value!==null)check(value,forecastLabel(key));
+  if(state.profile.accumulated.enabled)for(const [key,value]of Object.entries(state.profile.accumulated))if(['gross','withheld'].includes(key))check(value,fieldLabel(key));
   if(state.overrides.tax===null&&state.profile.accumulated.enabled&&state.profile.accumulated.year!==Number(state.month.slice(0,4)))errors.push('Los acumulados pertenecen a otro año. Cámbialos o desactívalos.');
-  check(state.vacation.average,'media vacacional');check(state.vacation.fraction,'fracción de vacaciones',1);
+  if(state.vacation.enabled){check(state.vacation.average,'media vacacional');check(state.vacation.fraction,'fracción de vacaciones',1);}
   check(state.otherGross,'otros devengos');check(state.otherDeductions,'otros descuentos');
-  for(const key of ['tax','ss','salary','training','extra','prorata'])checkCents(state.overrides[key],`ajuste ${key}`);
-  for(const key of ['specialGross','otherGross','grossOverride','ssOverride'])checkCents(state.profile.forecast[key],`previsión ${key}`);
-  for(const key of ['gross','withheld'])checkCents(state.profile.accumulated[key],`acumulado ${key}`);
-  checkCents(state.vacation.average,'media vacacional');checkCents(state.otherGross,'otros devengos');checkCents(state.otherDeductions,'otros descuentos');
+  for(const key of ['tax','ss','salary','training','extra','prorata'])checkCents(state.overrides[key],overrideLabel(key));
+  for(const key of ['specialGross','otherGross','grossOverride','ssOverride'])checkCents(state.profile.forecast[key],forecastLabel(key));
+  if(state.profile.accumulated.enabled)for(const key of ['gross','withheld'])checkCents(state.profile.accumulated[key],fieldLabel(key));
+  if(state.vacation.enabled)checkCents(state.vacation.average,'media vacacional');
+  checkCents(state.otherGross,'otros devengos');checkCents(state.otherDeductions,'otros descuentos');
   if(![1.55,1.6].includes(state.profile.unemploymentRate))errors.push('Revisa el tipo de desempleo.');
   if(!['2','3'].includes(state.profile.situation))errors.push('Selecciona una situación fiscal admitida.');
   for(const row of state.rows){
@@ -172,7 +224,7 @@ export function monthlyRaw(state){
   if(o.ss===null)warnings.push('Cotización estimada: prorrata provisional = dos mensualidades del fijo vigente / 12 (devengo anualizado). Los incrementos de guardias se imputan a su mes trabajado; otros devengos previos pueden cambiar sus topes.');
   if(p.unemploymentRate===1.55&&o.ss===null)warnings.push('Desempleo: aplicas el 1,55 % de trabajador por un supuesto específico, como discapacidad reconocida de al menos el 33 %. El contrato MIR temporal ordinario tiene el 1,60 % en 2026.');
   if(year===2027)warnings.push('Proyección 2027: sueldo base estimado con el incremento estatal del 4,5 % sobre la tabla de 2026, pendiente del cierre del IPC y de la tabla SERMAS. Tope máximo de cotización publicado en el RDL 46/2026 (5.340,90 €) y tipos prorrogados; bases mínimas y reparto de solidaridad pendientes de orden anual. IRPF según algoritmo AEAT 2027 publicado (16/12/2026). MEI y mínimos formativos tienen reglas publicadas.');
-  if(state.rows.some(row=>SPECIAL_MODES.includes(row.mode)))warnings.push('Hay tramos con modalidad especial de una versión anterior. Los días especiales tienen ahora su propio bloque cuando el mes trabajado es diciembre o enero: no repitas esas guardias.');
+  if(state.rows.some(row=>SPECIAL_MODES.includes(row.mode)&&row.hours>0))warnings.push('Hay tramos con modalidad especial de una versión anterior. Los días especiales tienen ahora su propio bloque cuando el mes trabajado es diciembre o enero: no repitas esas guardias.');
   if(rows.some(row=>row.projectionRule))warnings.push('Guardias 2027: estimación con un 4,5 % sobre la tabla de julio del BOCM, pendiente de la tabla definitiva del SERMAS. Puedes comparar sin esta actualización en el selector de guardias.');
   if(state.month>='2027-09')warnings.push('Desde septiembre de 2027 cambia la normativa de jornada. Estas horas mensuales no certifican descansos ni límites por guardia y no se recortan automáticamente.');
   return {fixed,rows,guards,ordinaryGuards,specialGuards,extra,vacation,prorata,parts,contributions,ss,gross,warnings,errors};
@@ -227,7 +279,7 @@ export function calculate(state){
   const accum=state.profile.accumulated;
   if(state.overrides.tax===null&&accum.enabled&&(accum.gross>=annual.gross||accum.withheld>accum.gross))errors.push('Revisa los acumulados: debe quedar bruto pendiente y las retenciones no pueden superar lo cobrado.');
   if(errors.length)return {...raw,annual,errors:[...new Set(errors)],warnings};
-  const tax=estimateTax({year:Number(state.month.slice(0,4)),gross:annual.gross,contributions:annual.ss,situation:state.profile.situation,minimumRate:15,accumulatedGross:accum.gross,accumulatedWithheld:accum.withheld,regularize:accum.enabled});
+  const tax=estimateTax({year:Number(state.month.slice(0,4)),gross:annual.gross,contributions:annual.ss,situation:state.profile.situation,minimumRate:15,accumulatedGross:accum.enabled?accum.gross:0,accumulatedWithheld:accum.enabled?accum.withheld:0,regularize:accum.enabled});
   const rate=state.overrides.tax??tax.rate,withheld=round(raw.gross*rate/100),net=round(raw.gross-raw.ss-withheld-state.otherDeductions);
   if(accum.enabled&&state.overrides.tax===null)warnings.push('IRPF con acumulados: estimación del porcentaje restante. No reproduce todas las causas y límites de una regularización legal de la AEAT.');
   if(state.overrides.tax===null)warnings.push('IRPF: estimación según el algoritmo de retenciones AEAT para el supuesto admitido, con mínimo del 15 % por relación laboral especial.');

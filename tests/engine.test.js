@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {defaultState,loadState,saveState,clearState,STORAGE_KEY} from '../src/state.js';
-import {calculate,monthlyRaw,annualForecast,rateFor,extraFor,prorataFor,validDate,gradeOn,specialDaysIn} from '../src/engine.js';
+import {calculate,monthlyRaw,annualForecast,rateFor,extraFor,prorataFor,validDate,gradeOn,specialDaysIn,specialDayLabel,addMonth,monthDays,validate} from '../src/engine.js';
 import {round} from '../src/money.js';
 import {estimateTax} from '../src/tax.js';
 function scenario(grade=2){const s=defaultState();s.configured=true;s.profile.gradeDates=Array.from({length:5},(_,i)=>`${2027-grade+i}-06-01`);s.profile.forecast.labour=612;s.profile.forecast.holiday=288;return s;}
@@ -368,4 +368,145 @@ test('Guardias anteriores a 2026 con tarifa manual 0 € no exigen cotización m
   s.rows=[{date:'2025-12-10',mode:'labour',hours:10,rate:0}];
   const r=calculate(s);assert.deepEqual(r.errors,[]);
   assert.equal(r.guards,0);
+});
+
+test('validate aplica límite de 100 tramos y omite secciones desactivadas',()=>{
+  const s=scenario();
+  s.rows=Array.from({length:101},()=>({date:'2026-10-01',mode:'labour',hours:1,rate:null}));
+  assert.ok(validate(s).length>0);
+  assert.ok(calculate(s).errors.length>0);
+  s.rows=[];
+  s.vacation={enabled:false,average:-5,fraction:2};
+  s.profile.accumulated={enabled:false,year:2020,gross:-10,withheld:1.005};
+  s.specialDays['2026-12-24']={mode:'',hours:99};
+  assert.deepEqual(validate(s),[]);
+  assert.deepEqual(calculate(s).errors,[]);
+  s.vacation.enabled=true;
+  assert.ok(validate(s).length>=2);
+  s.vacation.enabled=false;
+  s.specialDays['2026-12-24']={mode:'special',hours:99};
+  assert.match(validate(s).join(' '),/horas del 24 de diciembre de 2026/);
+  s.specialDays['2026-12-24']={mode:'',hours:24};
+  s.profile.accumulated.enabled=true;
+  assert.ok(validate(s).some(e=>e.includes('bruto acumulado')));
+  assert.ok(validate(s).some(e=>e.includes('IRPF retenido acumulado')));
+  assert.ok(validate(s).some(e=>e.includes('otro año')));
+});
+
+test('validate utiliza etiquetas en español en los mensajes de error',()=>{
+  const s=scenario();
+  s.hours={labour:-1,holiday:-1};
+  s.overrides={tax:101,ss:-1,salary:1e307,training:-1,extra:-1,prorata:-1,labour:-1,holiday:-1,special:-1,locatedSpecial:-1};
+  s.profile.forecast={labour:-1,holiday:-1,locatedLabour:-1,locatedHoliday:-1,specialGross:-1,otherGross:-1,grossOverride:-1,ssOverride:-1};
+  s.profile.accumulated={enabled:true,year:2026,gross:-1,withheld:-1};
+  const joined=validate(s).join('\n');
+  for(const expected of [
+    'horas de guardias laborables','horas de guardias festivas','previsión de guardias localizadas laborables','previsión de guardias localizadas festivas',
+    'ajuste de guardia especial presencial','ajuste de guardia especial localizada','Revisa IRPF manual:','Revisa Seguridad Social manual:',
+    'ajuste de sueldo base','ajuste de complemento de formación','ajuste de paga extra','ajuste de prorrata de pagas extra',
+    'Revisa bruto anual previsto:','Revisa Seguridad Social anual prevista:','previsión de bruto de días especiales','previsión de otros devengos',
+    'Revisa bruto acumulado:','Revisa IRPF retenido acumulado:',
+  ]){
+    assert.ok(joined.includes(expected),`Falta etiqueta: ${expected}`);
+  }
+  for(const forbidden of [
+    'acumulado bruto acumulado','acumulado IRPF retenido acumulado',
+    'ajuste IRPF manual','ajuste Seguridad Social manual',
+    'previsión bruto anual previsto','previsión Seguridad Social anual prevista',
+    'horas guardias laborables',
+  ]){
+    assert.ok(!joined.includes(forbidden),`Prefijo redundante presente: ${forbidden}`);
+  }
+});
+
+test('specialDayLabel cubre los 12 meses y devuelve la clave original si no es válida',()=>{
+  const months=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  months.forEach((name,i)=>{
+    const mm=String(i+1).padStart(2,'0');
+    assert.equal(specialDayLabel(`2026-${mm}-04`),`4 de ${name}`);
+  });
+  for(const invalid of ['12345','2026-13-01','2026-02-30','','12-24']){
+    assert.equal(specialDayLabel(invalid),invalid);
+  }
+});
+
+test('rateFor rechaza modalidades inválidas en lugar de usar labour',()=>{
+  const r=rateFor('2026-06-01',2,'invalidMode',null,0,true);
+  assert.equal(r.rate,null);
+  assert.equal(r.status,'error');
+  assert.ok(r.reason);
+});
+
+test('addMonth, monthDays y extraFor gestionan años 0/negativos y cadenas malformadas',()=>{
+  assert.equal(addMonth('0000-01',-1),'-0001-12');
+  assert.equal(addMonth('0000-01',0),'0000-01');
+  assert.equal(addMonth('-0001-12',1),'0000-01');
+  assert.equal(addMonth('202',0),'202');
+  assert.equal(monthDays('202'),0);
+  assert.equal(monthDays('0000-02'),29);
+  assert.equal(extraFor('202',scenario().profile),0);
+});
+
+test('monthlyRaw solo avisa de tramo especial legado cuando hours > 0',()=>{
+  const s=scenario();s.month='2027-01';
+  s.rows=[{date:'2026-12-24',mode:'special',hours:0,rate:null}];
+  assert.ok(!monthlyRaw(s).warnings.some(w=>w.includes('versión anterior')));
+  s.rows[0].hours=4;
+  assert.ok(monthlyRaw(s).warnings.some(w=>w.includes('versión anterior')));
+});
+
+test('validShape y loadState rechazan claves no canónicas en specialDays y migran objetos v1 mixtos',()=>{
+  const storage=storageMock();
+  for(const badKey of ['2026-07-04','','foo']){
+    const s=scenario();
+    s.specialDays[badKey]={mode:'special',hours:25};
+    assert.ok(validate(s).length>0);
+    storage.setItem(STORAGE_KEY,JSON.stringify(s));
+    assert.equal(loadState(storage).error,true);
+  }
+  const withFoo=scenario();
+  withFoo.specialDays={'12-24':'special','foo':'bar'};
+  storage.setItem(STORAGE_KEY,JSON.stringify(withFoo));
+  assert.equal(loadState(storage).error,true);
+
+  const mixed=scenario();
+  mixed.month='2027-01';mixed.delay=1;
+  mixed.specialDays={'12-24':'special','2026-12-25':{mode:'locatedSpecial',hours:12},'2026-12-24':{mode:'locatedSpecial',hours:10}};
+  storage.setItem(STORAGE_KEY,JSON.stringify(mixed));
+  const loadedMixed=loadState(storage);
+  assert.equal(loadedMixed.error,false);
+  assert.deepEqual(loadedMixed.state.specialDays['2026-12-24'],{mode:'locatedSpecial',hours:10});
+  assert.deepEqual(loadedMixed.state.specialDays['2026-12-25'],{mode:'locatedSpecial',hours:12});
+
+  const mixedNew=scenario();
+  mixedNew.month='2027-01';mixedNew.delay=1;
+  mixedNew.specialDays={'12-24':'special','2026-12-25':{mode:'special',hours:24}};
+  storage.setItem(STORAGE_KEY,JSON.stringify(mixedNew));
+  const loadedMixedNew=loadState(storage);
+  assert.equal(loadedMixedNew.error,false);
+  assert.deepEqual(loadedMixedNew.state.specialDays['2026-12-24'],{mode:'special',hours:24});
+  assert.deepEqual(loadedMixedNew.state.specialDays['2026-12-25'],{mode:'special',hours:24});
+
+  const jan2026=scenario();
+  jan2026.month='2026-01';jan2026.delay=1;
+  jan2026.specialDays={'12-24':'special','01-01':'special'};
+  storage.setItem(STORAGE_KEY,JSON.stringify(jan2026));
+  const loadedJan2026=loadState(storage);
+  assert.equal(loadedJan2026.error,false);
+  assert.deepEqual(loadedJan2026.state.specialDays['2025-12-24'],{mode:'special',hours:24});
+  assert.deepEqual(loadedJan2026.state.specialDays['2026-01-01'],{mode:'special',hours:24});
+
+  const jan2028=scenario();
+  jan2028.month='2028-01';jan2028.delay=1;
+  jan2028.specialDays={'12-24':'special'};
+  storage.setItem(STORAGE_KEY,JSON.stringify(jan2028));
+  const loadedJan2028=loadState(storage);
+  assert.equal(loadedJan2028.error,false);
+  assert.deepEqual(loadedJan2028.state.specialDays['2027-12-24'],{mode:'special',hours:17});
+
+  const unmappable=scenario();
+  unmappable.month='2028-06';unmappable.delay=1;
+  unmappable.specialDays={'12-24':'special'};
+  storage.setItem(STORAGE_KEY,JSON.stringify(unmappable));
+  assert.equal(loadState(storage).error,true);
 });

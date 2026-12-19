@@ -323,7 +323,7 @@ function specialDayResult(date,entry){
   const amount=r=>r.shiftAmount??round(hours*r.rate);
   const describe=r=>{
     const label=specialModeLabels[r.mode]+(state.overrides[r.mode]!==null?' (centro)':'');
-    if(r.rate===null)return `${label} sin tarifa`;
+    if(!Number.isFinite(r.rate))return `${label} sin tarifa`;
     if(!validHours)return `${label}: revisa las horas (0–24)`;
     if(!chosen)return `${label} ${money(amount(r))}`;
     return r.shiftAmount!==undefined?`${label}: guardia completa de 24 h = ${money(r.shiftAmount)}`:
@@ -365,13 +365,13 @@ function refresh(persist=true){
     if(activeWorked?.grades.length>1){$('rate-'+mode).textContent='Cambio de curso: usa tramos con fecha';continue;}
     const grade=effectiveDate?gradeOn(effectiveDate,state.profile):0;
     const r=effectiveDate?rateFor(effectiveDate,grade,mode,state.overrides[mode],0,state.projectGuardIncrease2027):null;
-    $('rate-'+mode).textContent=r?.rate!==null&&r?.rate!==undefined?`${number(r.rate)} €/h, R${grade}, ${r.status}`:'Tarifa pendiente';
+    $('rate-'+mode).textContent=Number.isFinite(r?.rate)?`${number(r.rate)} €/h, R${grade}, ${r.status}`:'Tarifa pendiente';
   }
   renderSpecialDays(worked);
   state.rows.forEach((row,i)=>{
     const r=rateFor(row.date,gradeOn(row.date,state.profile),row.mode,row.rate,row.hours,state.projectGuardIncrease2027);
     status('row-status-'+i,row.rate!==null);
-    $('row-result-'+i).textContent=r.rate===null?r.reason:r.shiftAmount!==undefined?`${money(r.shiftAmount)} por guardia completa de 24 h, R${gradeOn(row.date,state.profile)}`:`${number(r.rate)} €/h × ${number(row.hours)} h, R${gradeOn(row.date,state.profile)}, ${r.status}`;
+    $('row-result-'+i).textContent=!Number.isFinite(r.rate)?(r.reason??'Tarifa no válida.'):r.shiftAmount!==undefined?`${money(r.shiftAmount)} por guardia completa de 24 h, R${gradeOn(row.date,state.profile)}`:`${number(r.rate)} €/h × ${number(row.hours)} h, R${gradeOn(row.date,state.profile)}, ${r.status}`;
   });
   renderErrors(result.errors??[]);
   $('net').textContent=$('net-bar').textContent=result.errors?.length?'—':money(result.net);

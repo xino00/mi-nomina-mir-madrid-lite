@@ -129,8 +129,16 @@ export function contributionFor({ fixed, prorata, other = 0, guards = 0, year, u
  * veces. El motor que llama a esta función conserva la cuota fija ya calculada.
  */
 export function contributionIncrement(input) {
-  const before = contributionFor({ ...input, guards: 0 });
-  const after = contributionFor(input);
+  let effectiveInput = input;
+  if (input.contributionDays == null) {
+    const { fixed, prorata, other = 0, guards = 0 } = input;
+    for (const [name, value] of Object.entries({ fixed, prorata, other, guards })) positiveAmount(name, value);
+    const afterRaw = round(fixed + prorata + other + guards);
+    positiveAmount('Base sin topes', afterRaw);
+    effectiveInput = { ...input, contributionDays: afterRaw > 0 ? 30 : 0 };
+  }
+  const before = contributionFor({ ...effectiveInput, guards: 0 });
+  const after = contributionFor(effectiveInput);
   const result = {
     raw: round(after.raw - before.raw),
     ccBase: round(after.ccBase - before.ccBase),
